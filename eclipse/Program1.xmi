@@ -6,7 +6,7 @@
     xmlns:robot="http://www.example.org/robot">
   <fonctions
       nom="square"
-      typeRet="VOID">
+      typeRet="T_VOID">
     <bloc>
       <instrs
           xsi:type="robot:Deplacement">
@@ -75,7 +75,7 @@
     <instrs
         xsi:type="robot:VarDecl"
         nom="number"
-        type="INT">
+        type="T_INT">
       <init
           xsi:type="robot:IntLiteral"/>
     </instrs>

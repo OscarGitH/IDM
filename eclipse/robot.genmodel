@@ -6,12 +6,12 @@
   <foreignModel>robot.ecore</foreignModel>
   <genPackages prefix="Robot" disposableProviderFactory="true" ecorePackage="robot.ecore#/">
     <genEnums typeSafeEnumCompatible="false" ecoreEnum="robot.ecore#//Type">
-      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/STRING"/>
-      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/INT"/>
-      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/BOOL"/>
-      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/LONG"/>
-      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/DOUBLE"/>
-      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/VOID"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/T_STRING"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/T_INT"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/T_BOOL"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/T_LONG"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/T_DOUBLE"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/T_VOID"/>
     </genEnums>
     <genEnums typeSafeEnumCompatible="false" ecoreEnum="robot.ecore#//Direction">
       <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Direction/HORIZ"/>

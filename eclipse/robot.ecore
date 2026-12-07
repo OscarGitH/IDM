@@ -133,12 +133,12 @@
         containment="true"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="Type">
-    <eLiterals name="STRING"/>
-    <eLiterals name="INT" value="1"/>
-    <eLiterals name="BOOL" value="2"/>
-    <eLiterals name="LONG" value="3"/>
-    <eLiterals name="DOUBLE" value="4"/>
-    <eLiterals name="VOID" value="5"/>
+    <eLiterals name="T_STRING" literal="T_STRING"/>
+    <eLiterals name="T_INT" value="1" literal="T_INT"/>
+    <eLiterals name="T_BOOL" value="2"/>
+    <eLiterals name="T_LONG" value="3"/>
+    <eLiterals name="T_DOUBLE" value="4"/>
+    <eLiterals name="T_VOID" value="5"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="Direction">
     <eLiterals name="HORIZ"/>
