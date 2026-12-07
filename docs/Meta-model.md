@@ -128,12 +128,12 @@
 ## Enums
 
 ### Type (EEnum)
-- STRING
-- INT
-- BOOL
-- LONG
-- DOUBLE
-- VOID         // pour les fonctions sans retour
+- T_STRING
+- T_INT
+- T_BOOL
+- T_LONG
+- T_DOUBLE
+- T_VOID         // pour les fonctions sans retour
 
 ### Direction (EEnum)
 - HORIZ
