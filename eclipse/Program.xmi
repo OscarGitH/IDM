@@ -5,8 +5,7 @@
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:robot="http://www.example.org/robot">
   <fonctions
-      nom="square"
-      typeRet="T_VOID">
+      nom="square">
     <bloc>
       <instrs
           xsi:type="robot:Deplacement">
@@ -74,7 +73,7 @@
     </instrs>
     <instrs
         xsi:type="robot:VarDecl"
-        nom="number"
+        nom="count"
         type="T_INT">
       <init
           xsi:type="robot:IntLiteral"/>
@@ -105,9 +104,6 @@
                 valeur="1"/>
           </valeur>
         </instrs>
-        <instrs
-            xsi:type="robot:Appel"
-            fonction="//@fonctions.0"/>
       </bloc>
     </instrs>
   </entry>
