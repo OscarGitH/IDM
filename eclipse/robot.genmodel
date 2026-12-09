@@ -60,13 +60,13 @@
       <genFeatures property="None" children="true" createChild="true" ecoreFeature="ecore:EReference robot.ecore#//Bloc/instrs"/>
     </genClasses>
     <genClasses ecoreClass="robot.ecore#//Fonction">
-      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute robot.ecore#//Fonction/nom"/>
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute robot.ecore#//Fonction/name"/>
       <genFeatures createChild="false" ecoreFeature="ecore:EAttribute robot.ecore#//Fonction/typeRet"/>
       <genFeatures property="None" children="true" createChild="true" ecoreFeature="ecore:EReference robot.ecore#//Fonction/params"/>
       <genFeatures property="None" children="true" createChild="true" ecoreFeature="ecore:EReference robot.ecore#//Fonction/bloc"/>
     </genClasses>
     <genClasses image="false" ecoreClass="robot.ecore#//Variable">
-      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute robot.ecore#//Variable/nom"/>
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute robot.ecore#//Variable/name"/>
       <genFeatures createChild="false" ecoreFeature="ecore:EAttribute robot.ecore#//Variable/type"/>
     </genClasses>
     <genClasses ecoreClass="robot.ecore#//Param"/>
@@ -113,6 +113,7 @@
     <genClasses ecoreClass="robot.ecore#//GetDistance">
       <genFeatures createChild="false" ecoreFeature="ecore:EAttribute robot.ecore#//GetDistance/unit"/>
     </genClasses>
+    <genClasses ecoreClass="robot.ecore#//GetTimestamp"/>
     <genClasses ecoreClass="robot.ecore#//VarRef">
       <genFeatures notify="false" createChild="false" propertySortChoices="true" ecoreFeature="ecore:EReference robot.ecore#//VarRef/variable"/>
     </genClasses>

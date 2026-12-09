@@ -5,10 +5,12 @@
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:robot="http://www.example.org/robot">
   <fonctions
-      nom="square">
+      name="square"
+      typeRet="T_VOID">
     <bloc>
       <instrs
-          xsi:type="robot:Deplacement">
+          xsi:type="robot:Deplacement"
+          dir="VERT">
         <distance
             xsi:type="robot:IntLiteral"
             valeur="30"/>
@@ -22,6 +24,7 @@
       </instrs>
       <instrs
           xsi:type="robot:Deplacement"
+          dir="VERT"
           unit="MM">
         <distance
             xsi:type="robot:IntLiteral"
@@ -35,7 +38,8 @@
             valeur="90"/>
       </instrs>
       <instrs
-          xsi:type="robot:Deplacement">
+          xsi:type="robot:Deplacement"
+          dir="VERT">
         <distance
             xsi:type="robot:IntLiteral"
             valeur="30"/>
@@ -49,6 +53,7 @@
       </instrs>
       <instrs
           xsi:type="robot:Deplacement"
+          dir="VERT"
           unit="MM">
         <distance
             xsi:type="robot:IntLiteral"
@@ -73,7 +78,7 @@
     </instrs>
     <instrs
         xsi:type="robot:VarDecl"
-        nom="count"
+        name="count"
         type="T_INT">
       <init
           xsi:type="robot:IntLiteral"/>
@@ -104,6 +109,9 @@
                 valeur="1"/>
           </valeur>
         </instrs>
+        <instrs
+            xsi:type="robot:Appel"
+            fonction="//@fonctions.0"/>
       </bloc>
     </instrs>
   </entry>

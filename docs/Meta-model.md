@@ -10,7 +10,7 @@
 - instrs: Instruction [0..*] (containment)
 
 ### Fonction (EClass)
-- nom: EString
+- name: EString
 - typeRet: Type
 - params: Param [0..*] (containment)
 - bloc: Bloc [1] (containment)
@@ -19,7 +19,7 @@
 ## Variables
 
 ### Variable (EClass, abstract)
-- nom: EString
+- name: EString
 - type: Type
 
 ### Param (EClass) extends Variable
@@ -75,6 +75,9 @@
 // capteurs : renvoient une valeur => ce sont des expressions
 ### GetDistance (EClass) extends Expression
 - unit: UnitDist
+
+// temps écoulé depuis le démarrage du robot (ms)
+### GetTimestamp (EClass) extends Expression
 
 ## Expressions
 
