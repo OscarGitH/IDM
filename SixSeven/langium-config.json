@@ -1,0 +1,15 @@
+{
+    "projectName": "SixSeven",
+    "languages": [{
+        "id": "six-seven",
+        "grammar": "src/language/six-seven.langium",
+        "fileExtensions": [".SixSeven"],
+        "textMate": {
+            "out": "syntaxes/six-seven.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "src/syntaxes/six-seven.monarch.ts"
+        }
+    }],
+    "out": "src/language/generated"
+}
