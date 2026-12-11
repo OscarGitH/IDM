@@ -58,12 +58,13 @@
 
 ### Action (EClass, abstract) extends Instruction
 
-// distance négative => arrière (VERT) ou gauche (HORIZ)
+// la direction est donnée par dir : la distance doit être positive (vérifié par le validateur)
 ### Deplacement (EClass) extends Action
 - dir: Direction
 - distance: Expression [1] (containment)
 - unit: UnitDist
 
+// rotation sur place : angle positif => sens horaire, angle négatif => sens anti-horaire
 ### Clock (EClass) extends Action
 - angle: Expression [1] (containment)
 - unit: UnitDeg
@@ -139,8 +140,10 @@
 - T_VOID         // pour les fonctions sans retour
 
 ### Direction (EEnum)
-- HORIZ
-- VERT
+- FORWARD      // Forward 30 in cm
+- BACKWARD     // Backward 30 in cm
+- LEFT         // Left 30 in cm
+- RIGHT        // Right 30 in cm
 
 ### UnitDist (EEnum)
 - CM

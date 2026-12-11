@@ -1,6 +1,6 @@
 {
     "name": "SixSeven",
-    "description": "Please enter a brief description here",
+    "description": "RoboML (SixSeven) : DSL pour programmer un robot à 4 roues (déplacements, rotations, capteurs, boucles, fonctions)",
     "version": "0.0.1",
     "files": [
         "bin",

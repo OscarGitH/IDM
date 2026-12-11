@@ -142,8 +142,10 @@
     <eLiterals name="T_VOID" value="5"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="Direction">
-    <eLiterals name="HORIZ"/>
-    <eLiterals name="VERT" value="1"/>
+    <eLiterals name="FORWARD"/>
+    <eLiterals name="BACKWARD" value="1"/>
+    <eLiterals name="LEFT" value="2"/>
+    <eLiterals name="RIGHT" value="3"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EEnum" name="UnitDist">
     <eLiterals name="CM"/>

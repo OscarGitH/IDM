@@ -14,8 +14,10 @@
       <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Type/T_VOID"/>
     </genEnums>
     <genEnums typeSafeEnumCompatible="false" ecoreEnum="robot.ecore#//Direction">
-      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Direction/HORIZ"/>
-      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Direction/VERT"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Direction/FORWARD"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Direction/BACKWARD"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Direction/LEFT"/>
+      <genEnumLiterals ecoreEnumLiteral="robot.ecore#//Direction/RIGHT"/>
     </genEnums>
     <genEnums typeSafeEnumCompatible="false" ecoreEnum="robot.ecore#//UnitDist">
       <genEnumLiterals ecoreEnumLiteral="robot.ecore#//UnitDist/CM"/>

@@ -2,12 +2,10 @@
 // Les valeurs des enums sont les mots-clés de la syntaxe concrète
 // (correspondance avec les littéraux Ecore indiquée en commentaire).
 
-type Type = 'number' | 'int' | 'long' | 'double' | 'bool' | 'string' | 'void';
-// number -> nombre générique (pas d'équivalent Ecore, alias de T_DOUBLE)
+type Type = 'int' | 'long' | 'double' | 'bool' | 'string' | 'void';
 // int -> T_INT, long -> T_LONG, double -> T_DOUBLE, bool -> T_BOOL, string -> T_STRING, void -> T_VOID
 
-type Direction = 'Forward' | 'Backward' | 'Left' | 'Right';
-// Ecore : VERT (Forward / Backward = distance négative), HORIZ (Right / Left = distance négative)
+type Direction = 'Forward' | 'Backward' | 'Left' | 'Right';   // FORWARD, BACKWARD, LEFT, RIGHT
 
 type UnitDist = 'cm' | 'mm';                  // CM, MM
 type UnitDeg = 'deg' | 'rad';                 // DEG, RADIAN
@@ -89,7 +87,7 @@ interface Deplacement extends Action {
 }
 
 interface Clock extends Action {
-	angle: Expression
+	angle: Expression   // > 0 : sens horaire, < 0 : sens anti-horaire
 	unit?: UnitDeg
 }
 

@@ -10,7 +10,7 @@
     <bloc>
       <instrs
           xsi:type="robot:Deplacement"
-          dir="VERT">
+          dir="FORWARD">
         <distance
             xsi:type="robot:IntLiteral"
             valeur="30"/>
@@ -24,7 +24,7 @@
       </instrs>
       <instrs
           xsi:type="robot:Deplacement"
-          dir="VERT"
+          dir="FORWARD"
           unit="MM">
         <distance
             xsi:type="robot:IntLiteral"
@@ -39,7 +39,7 @@
       </instrs>
       <instrs
           xsi:type="robot:Deplacement"
-          dir="VERT">
+          dir="FORWARD">
         <distance
             xsi:type="robot:IntLiteral"
             valeur="30"/>
@@ -53,7 +53,7 @@
       </instrs>
       <instrs
           xsi:type="robot:Deplacement"
-          dir="VERT"
+          dir="FORWARD"
           unit="MM">
         <distance
             xsi:type="robot:IntLiteral"

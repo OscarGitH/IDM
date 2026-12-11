@@ -35,7 +35,7 @@
     </coordinates>
     <panel_attributes>Fonction
 --
-nom: EString
+name: EString
 typeRet: Type</panel_attributes>
     <additional_attributes/>
   </element>
@@ -73,7 +73,7 @@ typeRet: Type</panel_attributes>
     </coordinates>
     <panel_attributes>/Variable/
 --
-nom: EString
+name: EString
 type: Type</panel_attributes>
     <additional_attributes/>
   </element>
@@ -190,7 +190,7 @@ unit: UnitDist</panel_attributes>
       <w>133</w>
       <h>49</h>
     </coordinates>
-    <panel_attributes>Rotation
+    <panel_attributes>Clock
 --
 angle: Expression [1]
 unit: UnitDeg</panel_attributes>
@@ -228,10 +228,10 @@ unit: UnitDist</panel_attributes>
     <coordinates>
       <x>1309</x>
       <y>525</y>
-      <w>84</w>
+      <w>105</w>
       <h>35</h>
     </coordinates>
-    <panel_attributes>Clock
+    <panel_attributes>GetTimestamp
 --</panel_attributes>
     <additional_attributes/>
   </element>
@@ -840,13 +840,15 @@ T_VOID</panel_attributes>
       <x>707</x>
       <y>672</y>
       <w>105</w>
-      <h>70</h>
+      <h>98</h>
     </coordinates>
     <panel_attributes>&lt;&lt;enumeration&gt;&gt;
 Direction
 --
-HORIZ
-VERT</panel_attributes>
+FORWARD
+BACKWARD
+LEFT
+RIGHT</panel_attributes>
     <additional_attributes/>
   </element>
   <element>

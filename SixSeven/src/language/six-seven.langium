@@ -32,7 +32,7 @@ Instruction returns Instruction:
     VarDecl | Affectation | If | Loop | Return | Appel | Deplacement | Clock | SetSpeed
 ;
 
-// var number count = 0
+// var int count = 0
 VarDecl returns VarDecl:
     'var' ^type=Type name=ID '=' init=Expression
 ;
@@ -63,12 +63,12 @@ Appel returns Appel:
 
 // ------------------------------ Actions robot -------------------------------
 
-// Forward 30 in cm   /   Left dist - 25 in mm
+// Forward 30 in cm   /   Left dist - 25 in mm   (distance positive : vérifié par le validateur)
 Deplacement returns Deplacement:
     dir=Direction distance=Expression ('in' unit=UnitDist)?
 ;
 
-// Clock 90   /   Clock 3 in rad
+// Clock 90 (sens horaire)   /   Clock -90 (sens anti-horaire)   /   Clock 1.57 in rad
 Clock returns Clock:
     'Clock' angle=Expression ('in' unit=UnitDeg)?
 ;
@@ -164,7 +164,7 @@ EDouble returns number:
 // ------------------------- Mots-clés des enums ------------------------------
 
 Type returns Type:
-    'number' | 'int' | 'long' | 'double' | 'bool' | 'string' | 'void'
+    'int' | 'long' | 'double' | 'bool' | 'string' | 'void'
 ;
 
 Direction returns Direction:

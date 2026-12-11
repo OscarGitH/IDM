@@ -1,6 +1,6 @@
 let void entry () {
     setSpeed(150 in mm) // distance per second (here 150mm/s)
-    var number count = 0
+    var int count = 0
     loop count < 5
     {
         count = count + 1
