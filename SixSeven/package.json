@@ -22,7 +22,8 @@
         "dev": "vite",
         "dev:debug": "vite --debug --force",
         "serve": "npm run dev",
-        "test": "vitest run"
+        "test": "vitest run",
+        "langium:visitor": "langium-visitor"
     },
     "dependencies": {
         "langium": "~3.3.0",
