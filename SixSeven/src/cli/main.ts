@@ -4,7 +4,7 @@ import { Command } from 'commander';
 import { SixSevenLanguageMetaData } from '../language/generated/module.js';
 import { createSixSevenServices } from '../language/six-seven-module.js';
 import { extractAstNode } from './cli-util.js';
-import { generateJavaScript } from './generator.js';
+import { compileToArduino } from '../semantics/compiler.js';
 import { ErreurExecution, interpreter } from '../semantics/interpreter.js';
 import { creerScene, SCENES } from '../web/simulator/scene.js';
 import { NodeFileSystem } from 'langium/node';
@@ -16,11 +16,28 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 const packagePath = path.resolve(__dirname, '..', '..', 'package.json');
 const packageContent = await fs.readFile(packagePath, 'utf-8');
 
-export const generateAction = async (fileName: string, opts: GenerateOptions): Promise<void> => {
+export async function parseAndValidate(fileName: string): Promise<Program> {
     const services = createSixSevenServices(NodeFileSystem).SixSeven;
-    const model = await extractAstNode<Program>(fileName, services);
-    const generatedFilePath = generateJavaScript(model, fileName, opts.destination);
-    console.log(chalk.green(`JavaScript code generated successfully: ${generatedFilePath}`));
+    return extractAstNode<Program>(fileName, services);
+}
+
+export async function parseAndValidateAction(fileName: string): Promise<void> {
+    await parseAndValidate(fileName);
+    console.log(chalk.green(`File parsed and validated successfully: ${fileName}`));
+}
+
+export const generateAction = async (fileName: string, opts: GenerateOptions): Promise<void> => {
+    const model = await parseAndValidate(fileName);
+    const generatedCode = compileToArduino(model);
+    const sourcePath = path.resolve(fileName);
+    const destination = opts.destination
+        ? path.resolve(opts.destination)
+        : path.join(path.dirname(sourcePath), 'generated');
+    const outputPath = path.join(destination, `${path.basename(sourcePath, path.extname(sourcePath))}.ino`);
+
+    await fs.mkdir(destination, { recursive: true });
+    await fs.writeFile(outputPath, generatedCode, 'utf-8');
+    console.log(chalk.green(`Arduino code generated successfully: ${outputPath}`));
 };
 
 /** Exécute le programme sur le simulateur, sans navigateur, et affiche l'état final du robot. */
@@ -65,10 +82,17 @@ export default function(): void {
 
     const fileExtensions = SixSevenLanguageMetaData.fileExtensions.join(', ');
     program
-        .command('generate')
+        .command('parseAndValidate')
+        .argument('<file>', `source file (possible file extensions: ${fileExtensions})`)
+        .description('parses and validates a SixSeven source file')
+        .action(parseAndValidateAction);
+
+    program
+        .command('compile')
+        .alias('generate')
         .argument('<file>', `source file (possible file extensions: ${fileExtensions})`)
         .option('-d, --destination <dir>', 'destination directory of generating')
-        .description('generates JavaScript code that prints "Hello, {name}!" for each greeting in a source file')
+        .description('compiles a SixSeven source file to Arduino code')
         .action(generateAction);
 
     program
@@ -79,5 +103,8 @@ export default function(): void {
         .description('exécute le programme sur le simulateur et affiche l\'état final du robot')
         .action(interpretAction);
 
-    program.parse(process.argv);
+    void program.parseAsync(process.argv).catch((error: unknown) => {
+        console.error(chalk.red(error instanceof Error ? error.message : String(error)));
+        process.exitCode = 1;
+    });
 }
