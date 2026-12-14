@@ -3,6 +3,7 @@ import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModul
 import { SixSevenGeneratedModule, SixSevenGeneratedSharedModule } from './generated/module.js';
 import { SixSevenValidator, registerValidationChecks } from './six-seven-validator.js';
 import { SixSevenValueConverter } from './six-seven-value-converter.js';
+import { SixSevenAcceptWeaver } from '../semantics/six-seven-accept-weaver.js';
 
 /**
  * Declaration of custom services - add your own service classes here.
@@ -10,6 +11,9 @@ import { SixSevenValueConverter } from './six-seven-value-converter.js';
 export type SixSevenAddedServices = {
     validation: {
         SixSevenValidator: SixSevenValidator
+    },
+    visitors: {
+        SixSevenAcceptWeaver: SixSevenAcceptWeaver
     }
 }
 
@@ -30,6 +34,9 @@ export const SixSevenModule: Module<SixSevenServices, PartialLangiumServices & S
     },
     validation: {
         SixSevenValidator: () => new SixSevenValidator()
+    },
+    visitors: {
+        SixSevenAcceptWeaver: (services) => new SixSevenAcceptWeaver(services)
     }
 };
 
@@ -63,6 +70,8 @@ export function createSixSevenServices(context: DefaultSharedModuleContext): {
     );
     shared.ServiceRegistry.register(SixSeven);
     registerValidationChecks(SixSeven);
+    // Instancie l'accept weaver (injection paresseuse) pour ajouter les méthodes `accept` à l'AST
+    SixSeven.visitors.SixSevenAcceptWeaver;
     if (!context.connection) {
         // We don't run inside a language server
         // Therefore, initialize the configuration provider instantly
