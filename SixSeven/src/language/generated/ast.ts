@@ -9,6 +9,7 @@ import { AbstractAstReflection } from 'langium';
 
 export const SixSevenTerminals = {
     ID: /\^?[a-zA-Z_][a-zA-Z_0-9]*/,
+    LONG: /[0-9]+[lL]/,
     INT: /[0-9]+/,
     STRING: /"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/,
     ML_COMMENT: /\/\*[\s\S]*?\*\//,

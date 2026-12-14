@@ -109,7 +109,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@31"
+                "$ref": "#/rules@32"
               },
               "arguments": []
             }
@@ -121,7 +121,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@35"
+                "$ref": "#/rules@36"
               },
               "arguments": []
             }
@@ -211,7 +211,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@31"
+                "$ref": "#/rules@32"
               },
               "arguments": []
             }
@@ -223,7 +223,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@35"
+                "$ref": "#/rules@36"
               },
               "arguments": []
             }
@@ -383,7 +383,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@31"
+                "$ref": "#/rules@32"
               },
               "arguments": []
             }
@@ -395,7 +395,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@35"
+                "$ref": "#/rules@36"
               },
               "arguments": []
             }
@@ -446,7 +446,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@35"
+                  "$ref": "#/rules@36"
                 },
                 "arguments": []
               },
@@ -654,7 +654,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@35"
+                  "$ref": "#/rules@36"
                 },
                 "arguments": []
               },
@@ -734,7 +734,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@32"
+                "$ref": "#/rules@33"
               },
               "arguments": []
             }
@@ -765,7 +765,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@33"
+                    "$ref": "#/rules@34"
                   },
                   "arguments": []
                 }
@@ -821,7 +821,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@34"
+                    "$ref": "#/rules@35"
                   },
                   "arguments": []
                 }
@@ -879,7 +879,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@33"
+                "$ref": "#/rules@34"
               },
               "arguments": []
             }
@@ -1454,6 +1454,13 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
           {
             "$type": "RuleCall",
             "rule": {
+              "$ref": "#/rules@28"
+            },
+            "arguments": []
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
               "$ref": "#/rules@27"
             },
             "arguments": []
@@ -1468,14 +1475,14 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@28"
+              "$ref": "#/rules@29"
             },
             "arguments": []
           },
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@29"
+              "$ref": "#/rules@30"
             },
             "arguments": []
           },
@@ -1557,7 +1564,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@33"
+                    "$ref": "#/rules@34"
                   },
                   "arguments": []
                 }
@@ -1628,7 +1635,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
           "terminal": {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@35"
+              "$ref": "#/rules@36"
             },
             "arguments": []
           },
@@ -1655,7 +1662,32 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
         "terminal": {
           "$type": "RuleCall",
           "rule": {
-            "$ref": "#/rules@36"
+            "$ref": "#/rules@38"
+          },
+          "arguments": []
+        }
+      },
+      "definesHiddenTokens": false,
+      "entry": false,
+      "fragment": false,
+      "hiddenTokens": [],
+      "parameters": [],
+      "wildcard": false
+    },
+    {
+      "$type": "ParserRule",
+      "name": "LongLiteral",
+      "returnType": {
+        "$ref": "#/interfaces@22"
+      },
+      "definition": {
+        "$type": "Assignment",
+        "feature": "valeur",
+        "operator": "=",
+        "terminal": {
+          "$type": "RuleCall",
+          "rule": {
+            "$ref": "#/rules@37"
           },
           "arguments": []
         }
@@ -1680,7 +1712,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
         "terminal": {
           "$type": "RuleCall",
           "rule": {
-            "$ref": "#/rules@30"
+            "$ref": "#/rules@31"
           },
           "arguments": []
         }
@@ -1747,7 +1779,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
         "terminal": {
           "$type": "RuleCall",
           "rule": {
-            "$ref": "#/rules@37"
+            "$ref": "#/rules@39"
           },
           "arguments": []
         }
@@ -1769,7 +1801,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@36"
+              "$ref": "#/rules@38"
             },
             "arguments": []
           },
@@ -1780,7 +1812,7 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@36"
+              "$ref": "#/rules@38"
             },
             "arguments": []
           }
@@ -1931,6 +1963,20 @@ export const SixSevenGrammar = (): Grammar => loadedSixSevenGrammar ?? (loadedSi
       "definition": {
         "$type": "RegexToken",
         "regex": "/\\\\^?[a-zA-Z_][a-zA-Z_0-9]*/"
+      },
+      "fragment": false,
+      "hidden": false
+    },
+    {
+      "$type": "TerminalRule",
+      "name": "LONG",
+      "type": {
+        "$type": "ReturnType",
+        "name": "number"
+      },
+      "definition": {
+        "$type": "RegexToken",
+        "regex": "/[0-9]+[lL]/"
       },
       "fragment": false,
       "hidden": false

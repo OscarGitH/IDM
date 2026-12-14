@@ -10,8 +10,9 @@ Le projet Langium est dans `SixSeven/`.
 | `src/language/Terminals.langium` | `ID`, `INT`, `STRING`, commentaires, espaces |
 | `src/language/six-seven-validator.ts` | Règles de validation |
 | `src/language/default-xtext2langium/` | Ancienne grammaire générée depuis l'Ecore (Xtext → Langium), gardée pour référence |
-| `examples/*.SixSeven` | Les deux programmes du sujet |
-| `test/` | Tests vitest : analyse, liens, validation |
+| `examples/*.SixSeven` | Les deux programmes du sujet (`square`, `example`), `deplacements`, `fonctions`, `conditions`, `capteurs`, et `erreurs` (volontairement faux, pour la démo) |
+| `src/language/six-seven-value-converter.ts` | Convertit les littéraux `long` (`30000L` → 30000) |
+| `test/` | Tests vitest : analyse, liens, validation, et `test/examples/`, qui valide tous les exemples et vérifie qu'ils utilisent toutes les classes du métamodèle |
 
 ## Syntaxe concrète
 ```
@@ -68,7 +69,7 @@ cd SixSeven
 npm install
 npm run langium:generate     # après une modification d'un .langium
 npm run build
-npm test                     # 63 tests
+npm test                     # 75 tests
 node bin/cli.js generate examples/square.SixSeven   # affiche les erreurs de validation, s'il y en a
 ```
 

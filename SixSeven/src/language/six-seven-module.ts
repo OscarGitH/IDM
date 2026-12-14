@@ -2,6 +2,7 @@ import { type Module, inject } from 'langium';
 import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
 import { SixSevenGeneratedModule, SixSevenGeneratedSharedModule } from './generated/module.js';
 import { SixSevenValidator, registerValidationChecks } from './six-seven-validator.js';
+import { SixSevenValueConverter } from './six-seven-value-converter.js';
 
 /**
  * Declaration of custom services - add your own service classes here.
@@ -24,6 +25,9 @@ export type SixSevenServices = LangiumServices & SixSevenAddedServices
  * selected services, while the custom services must be fully specified.
  */
 export const SixSevenModule: Module<SixSevenServices, PartialLangiumServices & SixSevenAddedServices> = {
+    parser: {
+        ValueConverter: () => new SixSevenValueConverter()
+    },
     validation: {
         SixSevenValidator: () => new SixSevenValidator()
     }

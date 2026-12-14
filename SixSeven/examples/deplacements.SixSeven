@@ -1,0 +1,15 @@
+// Toutes les actions du robot : 4 directions, 2 unités de distance, rotations dans les deux sens
+
+let void entry () {
+    setSpeed(100 in mm)         // vitesse en mm/s, "in" optionnel
+    Forward 50 in cm
+    Backward 200 in mm
+    Left 20 in cm
+    Right 20 in cm
+    Clock 90                    // sens horaire, en degrés par défaut
+    Clock -90                   // angle négatif : sens anti-horaire
+    Clock 90 in deg
+    Clock 1.57 in rad           // un quart de tour en radians
+    setSpeed(30 cm)
+    Forward 10                  // sans unité
+}

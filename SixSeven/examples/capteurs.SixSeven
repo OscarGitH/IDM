@@ -1,0 +1,21 @@
+// Capteurs : évite les obstacles pendant 30 secondes
+
+let void entry () {
+    setSpeed(200 mm)
+    var long debut = getTimestamp()           // millisecondes
+    var int tours = 0
+    loop getTimestamp() - debut < 30000L {             // littéral long
+        if obstacleProche(20) {
+            Clock 90
+            tours = tours + 1
+        } else {
+            Forward 10 in cm
+        }
+    }
+}
+
+// vrai si un obstacle est à moins de `seuil` cm
+let bool obstacleProche(int seuil) {
+    var int dist = getDistance() in cm
+    return dist < seuil
+}

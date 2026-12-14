@@ -1,7 +1,7 @@
 import { AstUtils, type AstNode, type ValidationAcceptor, type ValidationChecks } from 'langium';
 import {
     isAppel, isArithBinaryExpr, isArithUnaryExpr, isBloc, isBoolLiteral, isCompareExpr, isDoubleLiteral, isFonction,
-    isGetDistance, isGetTimestamp, isIntLiteral, isLogicBinaryExpr, isLogicUnaryExpr, isReturn, isStringLiteral,
+    isGetDistance, isGetTimestamp, isIntLiteral, isLogicBinaryExpr, isLongLiteral, isLogicUnaryExpr, isReturn, isStringLiteral,
     isVarDecl, isVarRef,
     type Affectation, type Appel, type ArithBinaryExpr, type ArithUnaryExpr, type Clock, type CompareExpr,
     type Deplacement, type Direction, type Expression, type Fonction, type If, type Instruction, type LogicBinaryExpr,
@@ -336,7 +336,7 @@ function typeNonNumerique(expr: Expression | undefined): Type | undefined {
 export function typeDe(expr: Expression | undefined): Type | undefined {
     if (isBoolLiteral(expr) || isCompareExpr(expr) || isLogicBinaryExpr(expr) || isLogicUnaryExpr(expr)) return 'bool';
     if (isIntLiteral(expr) || isGetDistance(expr)) return 'int';
-    if (isGetTimestamp(expr)) return 'long';   // millisecondes, comme millis() en Arduino
+    if (isLongLiteral(expr) || isGetTimestamp(expr)) return 'long';   // millisecondes, comme millis() en Arduino
     if (isDoubleLiteral(expr)) return 'double';
     if (isStringLiteral(expr)) return 'string';
     if (isVarRef(expr)) return expr.variable.ref?.type;
@@ -362,7 +362,7 @@ export function typeDe(expr: Expression | undefined): Type | undefined {
  * dans ce cas le signe n'est connu qu'à l'exécution.
  */
 export function evaluerConstante(expr: Expression | undefined): number | undefined {
-    if (isIntLiteral(expr) || isDoubleLiteral(expr)) {
+    if (isIntLiteral(expr) || isLongLiteral(expr) || isDoubleLiteral(expr)) {
         return expr.valeur;
     }
     if (isArithUnaryExpr(expr)) {

@@ -119,6 +119,7 @@ UnaryExpr returns Expression:
 PrimaryExpr returns Expression:
       '(' Expression ')'
     | DoubleLiteral
+    | LongLiteral
     | IntLiteral
     | BoolLiteral
     | StringLiteral
@@ -143,6 +144,11 @@ VarRef returns VarRef:
 
 IntLiteral returns IntLiteral:
     valeur=INT
+;
+
+// 30000L
+LongLiteral returns LongLiteral:
+    valeur=LONG
 ;
 
 DoubleLiteral returns DoubleLiteral:

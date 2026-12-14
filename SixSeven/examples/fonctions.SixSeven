@@ -1,0 +1,49 @@
+// Fonctions : paramètres, types de retour, appels en instruction et en expression, récursion
+
+let void entry () {
+    setSpeed(150 in mm)
+    polygone(6, 20)                     // appel en instruction
+    var int cotes = plusGrand(3, 5)     // appel en expression
+    polygone(cotes, 10)
+    var double angle = angleInterieur(cotes)
+    Clock angle
+    var int n = factorielle(4)          // 24
+    spirale(n)
+}
+
+// dessine un polygone régulier de `cotes` côtés de `longueur` cm
+let void polygone(int cotes, int longueur) {
+    var int i = 0
+    loop i < cotes {
+        Forward longueur in cm
+        Clock 360 / cotes
+        i = i + 1
+    }
+}
+
+let int plusGrand(int a, int b) {
+    if a > b {
+        return a
+    }
+    return b
+}
+
+let double angleInterieur(int cotes) {
+    return 180.0 - 360.0 / cotes
+}
+
+let int factorielle(int n) {
+    if n <= 1 {
+        return 1
+    }
+    return n * factorielle(n - 1)        // récursion
+}
+
+let void spirale(int tours) {
+    if tours == 0 {
+        return                          // return sans valeur dans une fonction void
+    }
+    Forward tours in cm
+    Clock 30
+    spirale(tours - 1)
+}

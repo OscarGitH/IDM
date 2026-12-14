@@ -107,6 +107,14 @@ describe('Parsing tests', () => {
         `);
     });
 
+    test('littéral long (suffixe L)', async () => {
+        document = await parse(`let void entry() { var long t = 30000L + 5 }`);
+        const decl = document.parseResult.value.entry.instrs[0];
+        expect(checkDocumentValid(document) || (ast.isVarDecl(decl) && show(decl.init))).toBe('(30000L + 5)');
+        const somme = ast.isVarDecl(decl) ? decl.init : undefined;
+        expect(ast.isArithBinaryExpr(somme) && ast.isLongLiteral(somme.left) && somme.left.valeur).toBe(30000);
+    });
+
     test('erreur de syntaxe', async () => {
         document = await parse(`
             let void entry() { Forward in cm }
@@ -134,6 +142,7 @@ function show(node: Instruction | Expression | undefined): string {
     if (ast.isGetDistance(node)) return `getDistance()${node.unit ? ` in ${node.unit}` : ''}`;
     if (ast.isGetTimestamp(node)) return 'getTimestamp()';
     if (ast.isVarRef(node)) return node.variable.$refText;
+    if (ast.isLongLiteral(node)) return `${node.valeur}L`;
     if (ast.isIntLiteral(node) || ast.isDoubleLiteral(node) || ast.isBoolLiteral(node)) return String(node.valeur);
     if (ast.isArithUnaryExpr(node) || ast.isLogicUnaryExpr(node)) return `${node.op}${show(node.operand)}`;
     if (ast.isArithBinaryExpr(node) || ast.isLogicBinaryExpr(node) || ast.isCompareExpr(node))

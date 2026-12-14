@@ -1,0 +1,22 @@
+// Programme VOLONTAIREMENT faux : sert à montrer les erreurs de validation dans l'éditeur.
+// Chaque ligne marquée "ERREUR" doit être soulignée en rouge.
+
+let void entry () {
+    var int x = true                // ERREUR : int <- bool
+    var void rien = 0               // ERREUR : variable void
+    loop x { x = x + 1 }            // ERREUR : condition non booléenne
+    carre(3)                        // ERREUR : 1 argument au lieu de 0
+    Forward -10 in cm               // ERREUR : distance négative
+    Clock "droite"                  // ERREUR : angle non numérique
+    y = 2                           // ERREUR : y utilisée avant sa déclaration
+    var int y = 0
+    var int y = 1                   // ERREUR : y déjà déclarée
+}
+
+let void carre() {
+    return 4                        // ERREUR : return avec valeur dans une fonction void
+}
+
+let int distance(void d) {          // ERREUR : paramètre void, et aucun return dans une fonction int
+    Clock 90
+}

@@ -161,6 +161,7 @@ describe('Validating', () => {
             ['int <- bool', `let void entry() { var int x = true }`, "La variable 'x' est de type 'int', mais reçoit une valeur de type 'bool'."],
             ['bool <- int', `let void entry() { var bool b = 3 }`, "La variable 'b' est de type 'bool', mais reçoit une valeur de type 'int'."],
             ['int <- double', `let void entry() { var int x = 1.5 }`, "La variable 'x' est de type 'int', mais reçoit une valeur de type 'double'."],
+            ['bool <- long', `let void entry() { var bool b = 7L }`, "La variable 'b' est de type 'bool', mais reçoit une valeur de type 'long'."],
             ['int <- appel void', `let void entry() { var int x = f() } let void f() { }`, "La variable 'x' est de type 'int', mais reçoit une valeur de type 'void'."],
             ['affectation int <- string', `let void entry() { var int x = 0 x = "a" }`, "La variable 'x' est de type 'int', mais reçoit une valeur de type 'string'."],
             ['argument bool pour int', `let void entry() { f(true) } let void f(int d) { }`, "L'argument 1 de 'f' doit être de type 'int', mais il est de type 'bool'."],
@@ -187,6 +188,7 @@ describe('Validating', () => {
         const valides: Array<[string, string]> = [
             ['double <- int', `let void entry() { var double x = 1 }`],
             ['int <- getTimestamp() (long)', `let void entry() { var int t = getTimestamp() }`],
+            ['long <- littéral long', `let void entry() { var long t = 30000L  var double d = t  var int i = 5L }`],
             ['string == string', `let void entry() { if "a" == "b" { } }`],
             ['int == double', `let void entry() { if 1 == 1.5 { } }`],
             ['return dans une fonction int', `let void entry() { var int y = f(2) } let int f(int x) { return x * 2 }`],

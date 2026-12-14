@@ -1,0 +1,35 @@
+// Expressions : tous les opérateurs, priorités, booléens, if / else imbriqués
+
+let void entry () {
+    var int a = 7
+    var int b = -3                      // moins unaire
+    var long c = +a * (b + 2) % 4       // plus unaire, parenthèses, modulo
+    var double d = a / 2.0
+    var bool fini = false
+    var string nom = "SixSeven"
+
+    // && est prioritaire sur ^, lui-même prioritaire sur ||
+    if a > 0 && b < 0 || !fini ^ true {
+        Forward a in cm
+    } else {
+        Backward 1 in cm
+    }
+
+    if a == 7 {
+        if b != 0 && c >= 0 {
+            Clock 45
+        } else {
+            if d <= 3.5 {
+                Clock -45
+            }
+        }
+    }
+
+    if nom == "SixSeven" {
+        fini = true
+    }
+
+    loop !fini {
+        fini = true
+    }
+}
