@@ -1,0 +1,2 @@
+default_fqbn: arduino:avr:diecimila:cpu=atmega328
+default_port: serial:///dev/ttyUSB0

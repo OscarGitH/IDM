@@ -14,7 +14,13 @@ node bin/cli.js compile examples/square.SixSeven [-d dossier]   # alias : genera
 npx vitest run test/semantics/compiler.test.ts
 ```
 
-Puis ouvrir le `.ino` dans l'IDE Arduino (après avoir copié `compiler/Arduino Example/lib/*` dans ses `libraries`) → **Verify**.
+Les exemples compilés sont dans `SixSeven/examples/generated/<nom>/<nom>.ino`, un dossier par sketch comme le veut l'IDE,
+avec un `sketch.yaml` qui fixe la carte (Duemilanove ATmega328, voir plus bas) et le port `/dev/ttyUSB0`.
+Pour en régénérer un : `node bin/cli.js compile examples/square.SixSeven -d examples/generated/square`.
+
+Puis ouvrir le `.ino` dans l'IDE Arduino → **Verify**. Il faut d'abord copier dans `~/Arduino/libraries` les bibliothèques
+du robot : `MotorWheel`, `PinChangeInt` et `PID_Beta6` de `compiler/Arduino Example/lib/`. Ne **pas** copier `Wire`, `EEPROM`
+et `Firmata` : ce sont des versions d'avant Arduino 1.0, qui remplaceraient celles de l'IDE et ne compilent plus.
 
 ## Structure du code généré
 
@@ -45,6 +51,22 @@ Puis ouvrir le `.ino` dans l'IDE Arduino (après avoir copié `compiler/Arduino 
 | `getDistance() in cm` | `lround(lireDistanceMM() / 10.0)` (`mm` : sans division) |
 
 Les unités par défaut sont les mêmes que dans l'interpréteur : **cm** pour les distances, **degrés** pour les angles.
+
+## Calibration sur le robot
+
+Les durées calculées avec le modèle de `Omni4WD` ne donnent pas les bons mouvements sur le robot réel :
+la bibliothèque suppose un empattement de 300 mm alors que le robot mesure ~20 cm × ~22 cm entre les roues
+(roues de 60 mm, ce qui correspond bien à `CIRMM = 188`), et les roues mecanum glissent.
+Le code généré multiplie donc chaque durée par un facteur mesuré (constantes en tête de `compiler.ts` et du `.ino`) :
+
+| Constante | Valeur | Mesure (square, 150 mm/s) |
+|---|---|---|
+| `CALIBRATION_ROTATION` | 0,375 | `Clock 90` tournait de ~240° (square dessinait un triangle) |
+| `CALIBRATION_DISTANCE` | 2 | `Forward 30 in cm` parcourait ~15 cm |
+| `CALIBRATION_LATERAL` | 2 | non mesuré (même valeur qu'en ligne droite) |
+
+Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré. Ces facteurs ont été mesurés à 150 mm/s : à une autre
+vitesse, la régulation PID (montée en vitesse) peut les faire varier.
 
 ## Le capteur à ultrasons
 
@@ -84,8 +106,10 @@ La première version générait du code qui ne compilait que pour 2 exemples sur
 - **Sémantique commune avec l'interpréteur** : capteur lu, attentes avec `Omni.delayMS`, cm par défaut, conversion
   exacte des degrés, `entry` exécuté une fois, `int` → `long`, distance négative.
 
-g++ vérifie la syntaxe et les types avec les vraies bibliothèques, mais ne compile pas pour la carte (tailles des
-types différentes) : le « Verify » de l'IDE Arduino reste à faire avant de tester sur le robot.
+**Verify Arduino** (14/12) : l'exemple du sujet et les 6 exemples compilés passent avec `arduino-cli compile
+--fqbn arduino:avr:uno` (celui de l'IDE 2) : environ 11,5 Ko de programme (36 %) et 800 octets de RAM (39 %), comme l'exemple
+du sujet. La carte du robot est une **Nexus duino** (clone Arduino Duemilanove, ATmega328, USB FTDI) : choisir
+« Arduino Duemilanove or Diecimila », processeur ATmega328P (pas « Uno », le téléversement échouerait). Les 6 exemples compilent pour elle.
 
 ## Limites connues
 

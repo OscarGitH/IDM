@@ -50,6 +50,19 @@ const PREFIXE = 'ss_';
 /** Vitesse par défaut, comme celle du simulateur (BaseScene). */
 const VITESSE_DEFAUT_MMPS = 30;
 
+/**
+ * Calibration mesurée sur le robot (14/12, square à 150 mm/s) : les durées calculées avec le modèle de Omni4WD
+ * ne donnent pas les bons mouvements (empattement réel ~21 cm au lieu des 30 cm supposés, glissement des roues
+ * mecanum, régulation PID). On multiplie donc chaque durée par un facteur mesuré :
+ *   - rotation : `Clock 90` tournait de ~240° sans correction (180° avec 0,75)  -> 90 / 240 = 0,375 ;
+ *   - avant / arrière : `Forward 30 in cm` parcourait ~15 cm                    -> 300 / 150 = 2 ;
+ *   - côté : pas encore mesuré, on suppose le même facteur qu'en ligne droite.
+ * Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré.
+ */
+const CALIBRATION_ROTATION = 0.375;
+const CALIBRATION_DISTANCE = 2.0;
+const CALIBRATION_LATERAL = 2.0;
+
 /** Distance renvoyée par le capteur quand il ne voit rien (pas d'écho). */
 const DISTANCE_MAX_MM = 10000;
 
@@ -96,6 +109,12 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 '',
                 `long speedMMPS = ${VITESSE_DEFAUT_MMPS};          // setSpeed`,
                 'unsigned long debutProgramme = 0; // getTimestamp() compte depuis le début de entry',
+                '',
+                '// Calibration mesurée sur le robot : facteurs appliqués aux durées des mouvements.',
+                '// Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré (voir docs/PART_3_COMPILATEUR.md).',
+                `const double CALIBRATION_ROTATION = ${CALIBRATION_ROTATION};  // Clock 90 tournait de ~240°`,
+                `const double CALIBRATION_DISTANCE = ${CALIBRATION_DISTANCE.toFixed(1)};    // Forward 30 cm parcourait ~15 cm`,
+                `const double CALIBRATION_LATERAL = ${CALIBRATION_LATERAL.toFixed(1)};     // Left / Right : non mesuré`,
             ].join('\n'),
             ...this.compileRuntime(),
             ...prototypes,
@@ -274,7 +293,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
             : `((${this.render(node.angle)}) * PI / 180.0)`;
 
         // Omni4WD fait tourner les roues à speedMMPS sur un cercle de rayon sqrt(2) * empattement / 2 :
-        // la rotation dure angle * rayon / vitesse.
+        // la rotation dure angle * rayon / vitesse, corrigée par la calibration mesurée sur le robot.
         return [
             '{',
             `${this.indent(level + 1)}const double ${angle} = ${angleInRadians};`,
@@ -285,7 +304,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
             `${this.indent(level + 3)}Omni.setCarRotateLeft(static_cast<int>(speedMMPS));`,
             `${this.indent(level + 2)}}`,
             `${this.indent(level + 2)}const double rotationRadius = sqrt(pow(Omni.getWheelspan() / 2.0, 2) * 2.0);`,
-            `${this.indent(level + 2)}attendre(static_cast<unsigned long>(fabs(${angle}) * rotationRadius * 1000.0 / speedMMPS));`,
+            `${this.indent(level + 2)}attendre(static_cast<unsigned long>(fabs(${angle}) * rotationRadius * 1000.0 / speedMMPS * CALIBRATION_ROTATION));`,
             `${this.indent(level + 1)}}`,
             `${this.indent(level + 1)}Omni.setCarStop();`,
             `${this.indent(level)}}`
@@ -300,6 +319,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
             Left: ['setCarLeft', 'setCarRight'],
             Right: ['setCarRight', 'setCarLeft']
         }[node.dir];
+        const calibration = node.dir === 'Left' || node.dir === 'Right' ? 'CALIBRATION_LATERAL' : 'CALIBRATION_DISTANCE';
         const level = this.level;
         const distance = this.nextTemporary('distance');
         const distanceInMillimeters = node.unit === 'mm'
@@ -315,7 +335,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
             `${this.indent(level + 2)}} else {`,
             `${this.indent(level + 3)}Omni.${opposite}(static_cast<int>(speedMMPS));`,
             `${this.indent(level + 2)}}`,
-            `${this.indent(level + 2)}attendre(static_cast<unsigned long>(fabs(${distance}) * 1000.0 / speedMMPS));`,
+            `${this.indent(level + 2)}attendre(static_cast<unsigned long>(fabs(${distance}) * 1000.0 / speedMMPS * ${calibration}));`,
             `${this.indent(level + 1)}}`,
             `${this.indent(level + 1)}Omni.setCarStop();`,
             `${this.indent(level)}}`
