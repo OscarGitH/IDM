@@ -31,17 +31,33 @@ import type {
     VarRef,
     Variable
 } from './six-seven-visitor.js';
-import type { Program } from '../language/generated/ast.js';
+import type * as AST from '../language/generated/ast.js';
 import { isProgram, type SixSevenVisitor } from './six-seven-visitor.js';
+import { typeDe } from '../language/six-seven-validator.js';
+
+// Compilateur SixSeven -> Arduino (robot Omni4WD du sujet, voir compiler/Arduino Example).
+// La sémantique est la même que celle de l'interpréteur (docs/PART_3_INTERPRETEUR.md) :
+//   - distances en cm par défaut, angles en degrés par défaut, Clock > 0 = sens horaire ;
+//   - une distance négative va dans l'autre sens ; durée d'un déplacement = distance / vitesse ;
+//   - `entry` est exécuté UNE fois (dans setup()) ; getTimestamp() = ms depuis le début du programme ;
+//   - int et long SixSeven -> long Arduino (un int Arduino fait 16 bits : déborde à 32767).
 
 const INDENT = '    ';
-const DEGREES_TO_RADIANS = 0.0175;
+
+/** Préfixe des noms venant du programme : évite les conflits avec Arduino et C++ (setup, delay, Omni, new...). */
+const PREFIXE = 'ss_';
+
+/** Vitesse par défaut, comme celle du simulateur (BaseScene). */
+const VITESSE_DEFAUT_MMPS = 30;
+
+/** Distance renvoyée par le capteur quand il ne voit rien (pas d'écho). */
+const DISTANCE_MAX_MM = 10000;
 
 export class ArduinoCompiler implements SixSevenVisitor {
     private temporaryIndex = 0;
     private level = 0;
 
-    compile(program: Program): string {
+    compile(program: AST.Program): string {
         this.temporaryIndex = 0;
         if (!isProgram(program)) {
             throw new Error('Le visiteur Langium n’est pas disponible sur ce programme.');
@@ -52,55 +68,111 @@ export class ArduinoCompiler implements SixSevenVisitor {
     visitProgram(node: VisitorProgram): string {
         const prototypes = node.fonctions.map(fonction => this.compileFunctionPrototype(fonction));
         const functions = node.fonctions.map(fonction => this.visitAtLevel(fonction, 0));
-        const entry = `void loop() {\n${this.visitAtLevel(node.entry, 1)}\n}`;
+        const entry = this.visitAtLevel(node.entry, 1);
 
         return [
-            '#include <math.h>',
-            '#include <PinChangeInt.h>',
-            '#include <PinChangeIntConfig.h>',
-            '#include <EEPROM.h>',
-            '#define _NAMIKI_MOTOR',
-            '#include <fuzzy_table.h>',
-            '#include <PID_Beta6.h>',
-            '#include <MotorWheel.h>',
-            '#include <Omni4WD.h>',
-            '',
-            'irqISR(irq1, isr1);',
-            'MotorWheel wheel1(3, 2, 4, 5, &irq1);',
-            'irqISR(irq2, isr2);',
-            'MotorWheel wheel2(11, 12, 14, 15, &irq2);',
-            'irqISR(irq3, isr3);',
-            'MotorWheel wheel3(9, 8, 16, 17, &irq3);',
-            'irqISR(irq4, isr4);',
-            'MotorWheel wheel4(10, 7, 18, 19, &irq4);',
-            '',
-            'Omni4WD Omni(&wheel1, &wheel2, &wheel3, &wheel4);',
-            'long speedMMPS = 100;',
-            '',
-            'void setup() {',
-            '    TCCR1B = TCCR1B & 0xf8 | 0x01;',
-            '    TCCR2B = TCCR2B & 0xf8 | 0x01;',
-            '    Omni.PIDEnable(0.31, 0.01, 0, 10);',
-            '}',
+            [
+                '#include <math.h>',
+                '#include <PinChangeInt.h>',
+                '#include <PinChangeIntConfig.h>',
+                '#include <EEPROM.h>',
+                '#define _NAMIKI_MOTOR',
+                '#include <fuzzy_table.h>',
+                '#include <PID_Beta6.h>',
+                '#include <MotorWheel.h>',
+                '#include <Omni4WD.h>',
+            ].join('\n'),
+            [
+                'irqISR(irq1, isr1);',
+                'MotorWheel wheel1(3, 2, 4, 5, &irq1);',
+                'irqISR(irq2, isr2);',
+                'MotorWheel wheel2(11, 12, 14, 15, &irq2);',
+                'irqISR(irq3, isr3);',
+                'MotorWheel wheel3(9, 8, 16, 17, &irq3);',
+                'irqISR(irq4, isr4);',
+                'MotorWheel wheel4(10, 7, 18, 19, &irq4);',
+                '',
+                'Omni4WD Omni(&wheel1, &wheel2, &wheel3, &wheel4);',
+                '',
+                `long speedMMPS = ${VITESSE_DEFAUT_MMPS};          // setSpeed`,
+                'unsigned long debutProgramme = 0; // getTimestamp() compte depuis le début de entry',
+            ].join('\n'),
+            ...this.compileRuntime(),
             ...prototypes,
             ...functions,
-            entry
+            [
+                '// entry : exécuté une seule fois (loop() est rappelée à l\'infini par l\'Arduino)',
+                'void setup() {',
+                '    TCCR1B = TCCR1B & 0xf8 | 0x01;',
+                '    TCCR2B = TCCR2B & 0xf8 | 0x01;',
+                '    Omni.PIDEnable(0.31, 0.01, 0, 10);',
+                '    pinMode(ULTRASON_TRIG, OUTPUT);',
+                '    pinMode(ULTRASON_ECHO, INPUT);',
+                '',
+                '    debutProgramme = millis();',
+                entry,
+                '    Omni.setCarStop();',
+                '}',
+            ].join('\n'),
+            'void loop() {\n    // rien : le programme est terminé\n}'
         ].filter(Boolean).join('\n\n') + '\n';
     }
 
+    /** Fonctions d'aide utilisées par le code généré : attente avec régulation PID, capteur à ultrasons. */
+    private compileRuntime(): string[] {
+        return [
+            [
+                '// Attente pendant que les moteurs tournent. Omni.delayMS (et pas delay) : c\'est lui qui appelle',
+                '// PIDRegulate(), sans quoi la vitesse demandée n\'est jamais appliquée aux roues.',
+                '// delayMS prend un unsigned int (16 bits) : on découpe les longues attentes.',
+                'void attendre(unsigned long ms) {',
+                '    while (ms > 60000UL) {',
+                '        Omni.delayMS(60000U);',
+                '        ms -= 60000UL;',
+                '    }',
+                '    Omni.delayMS(static_cast<unsigned int>(ms));',
+                '}',
+            ].join('\n'),
+            [
+                '// Capteur à ultrasons, à l\'avant du robot.',
+                '// TODO : modèle et broches à confirmer avec l\'enseignant. Écrit pour un capteur à deux broches',
+                '// (trigger / echo, type HC-SR04) ; seules les constantes et lireDistanceMM() sont à adapter.',
+                'const int ULTRASON_TRIG = 6;',
+                'const int ULTRASON_ECHO = 13;',
+                'const unsigned long ULTRASON_TIMEOUT_US = 30000UL; // ~5 m aller-retour',
+                '',
+                '// Distance en mm jusqu\'au premier obstacle devant le robot',
+                `// (${DISTANCE_MAX_MM} mm s'il n'y a pas d'écho, comme un simulateur qui ne voit rien).`,
+                'double lireDistanceMM() {',
+                '    digitalWrite(ULTRASON_TRIG, LOW);',
+                '    delayMicroseconds(2);',
+                '    digitalWrite(ULTRASON_TRIG, HIGH);',
+                '    delayMicroseconds(10);',
+                '    digitalWrite(ULTRASON_TRIG, LOW);',
+                '    unsigned long duree = pulseIn(ULTRASON_ECHO, HIGH, ULTRASON_TIMEOUT_US);',
+                `    if (duree == 0) return ${DISTANCE_MAX_MM}.0;`,
+                '    return duree * 0.343 / 2.0; // son : 0,343 mm/µs, aller-retour',
+                '}',
+            ].join('\n'),
+        ];
+    }
+
     visitBloc(node: Bloc): string {
-        return node.instrs.map(instruction =>
-            `${this.indent(this.level)}${this.visitAtLevel(instruction, this.level)}`
-        ).join('\n');
+        return node.instrs.map(instruction => {
+            const code = this.visitAtLevel(instruction, this.level);
+            // un appel de fonction est une expression : utilisé comme instruction, il lui faut un `;`
+            const fin = instruction.$type === 'Appel' ? ';' : '';
+            return `${this.indent(this.level)}${code}${fin}`;
+        }).join('\n');
     }
 
     visitFonction(node: Fonction): string {
-        const signature = `${this.compileType(node.typeRet)} ${this.required(node.name, 'nom de fonction')}(${node.params.map(param => this.visitParam(param)).join(', ')})`;
+        const signature = `${this.compileType(node.typeRet)} ${this.nom(node.name)}(${node.params.map(param => this.visitParam(param)).join(', ')})`;
         return `${signature} {\n${this.visitAtLevel(node.bloc, 1)}\n}`;
     }
 
     visitParam(node: Param): string {
-        return `${this.compileType(node.type)} ${this.required(node.name, 'nom de paramètre')}`;
+        return `${this.compileType(node.type)} ${this.nom(node.name)}`;
     }
 
     visitInstruction(node: Instruction): string {
@@ -124,16 +196,21 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 
     visitAffectation(node: Affectation): string {
-        return `${this.required(node.variable.$refText, 'variable affectée')} = ${this.render(node.valeur)};`;
+        return `${this.nom(node.variable.$refText)} = ${this.render(node.valeur)};`;
     }
 
     visitAppel(node: Appel): string {
-        const name = this.required(node.fonction.$refText, 'fonction appelée');
-        return `${name}(${node.args.map(argument => this.render(argument)).join(', ')})`;
+        return `${this.nom(node.fonction.$refText)}(${node.args.map(argument => this.render(argument)).join(', ')})`;
     }
 
     visitArithBinaryExpr(node: ArithBinaryExpr): string {
-        return `((${this.render(node.left)}) ${node.op} (${this.render(node.right)}))`;
+        const left = this.render(node.left);
+        const right = this.render(node.right);
+        // `%` n'existe pas en C++ pour les double : fmod
+        if (node.op === '%' && (this.estDouble(node.left) || this.estDouble(node.right))) {
+            return `fmod(${left}, ${right})`;
+        }
+        return `((${left}) ${node.op} (${right}))`;
     }
 
     visitArithUnaryExpr(node: ArithUnaryExpr): string {
@@ -158,15 +235,18 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 
     visitDoubleLiteral(node: DoubleLiteral): string {
-        return String(this.required(node.valeur, 'valeur numérique'));
+        // `1.0` est lu 1 par Langium : sans le `.0`, C++ en ferait un entier et 1.0 / 2 vaudrait 0
+        const texte = String(this.required(node.valeur, 'valeur numérique'));
+        return /[.eE]/.test(texte) ? texte : `${texte}.0`;
     }
 
     visitIntLiteral(node: IntLiteral): string {
-        return String(this.required(node.valeur, 'valeur numérique'));
+        // suffixe L : les calculs se font en long (32 bits), pas en int Arduino (16 bits)
+        return `${this.required(node.valeur, 'valeur numérique')}L`;
     }
 
     visitLongLiteral(node: LongLiteral): string {
-        return String(this.required(node.valeur, 'valeur numérique'));
+        return `${this.required(node.valeur, 'valeur numérique')}L`;
     }
 
     visitStringLiteral(node: StringLiteral): string {
@@ -174,26 +254,27 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 
     visitVarRef(node: VarRef): string {
-        return this.required(node.variable.$refText, 'variable référencée');
+        return this.nom(node.variable.$refText);
     }
 
-    visitGetDistance(_node: GetDistance): string {
-        // throw new Error("La compilation de getDistance() n'est pas encore prise en charge.");
-        return '// La compilation de getDistance() n\'est pas encore prise en charge';
+    visitGetDistance(node: GetDistance): string {
+        // arrondi à l'entier, en cm par défaut (comme l'interpréteur)
+        return node.unit === 'mm' ? 'lround(lireDistanceMM())' : 'lround(lireDistanceMM() / 10.0)';
     }
 
     visitGetTimestamp(_node: GetTimestamp): string {
-        return 'millis()';
+        return '((long) (millis() - debutProgramme))';
     }
 
     visitClock(node: Clock): string {
         const level = this.level;
         const angle = this.nextTemporary('angle');
-        const angleMultiplier = node.unit === 'rad' ? 1 : DEGREES_TO_RADIANS;
-        const angleInRadians = angleMultiplier === 1
+        const angleInRadians = node.unit === 'rad'
             ? `(${this.render(node.angle)})`
-            : `(${DEGREES_TO_RADIANS} * (${this.render(node.angle)}))`;
+            : `((${this.render(node.angle)}) * PI / 180.0)`;
 
+        // Omni4WD fait tourner les roues à speedMMPS sur un cercle de rayon sqrt(2) * empattement / 2 :
+        // la rotation dure angle * rayon / vitesse.
         return [
             '{',
             `${this.indent(level + 1)}const double ${angle} = ${angleInRadians};`,
@@ -204,7 +285,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
             `${this.indent(level + 3)}Omni.setCarRotateLeft(static_cast<int>(speedMMPS));`,
             `${this.indent(level + 2)}}`,
             `${this.indent(level + 2)}const double rotationRadius = sqrt(pow(Omni.getWheelspan() / 2.0, 2) * 2.0);`,
-            `${this.indent(level + 2)}delay(static_cast<unsigned long>(fabs(${angle}) * rotationRadius * 1000.0 / speedMMPS));`,
+            `${this.indent(level + 2)}attendre(static_cast<unsigned long>(fabs(${angle}) * rotationRadius * 1000.0 / speedMMPS));`,
             `${this.indent(level + 1)}}`,
             `${this.indent(level + 1)}Omni.setCarStop();`,
             `${this.indent(level)}}`
@@ -212,24 +293,29 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 
     visitDeplacement(node: Deplacement): string {
-        const method = {
-            Forward: 'setCarAdvance',
-            Backward: 'setCarBackoff',
-            Left: 'setCarLeft',
-            Right: 'setCarRight'
+        // sens demandé, et sens opposé pour une distance négative (calculée à l'exécution)
+        const [method, opposite] = {
+            Forward: ['setCarAdvance', 'setCarBackoff'],
+            Backward: ['setCarBackoff', 'setCarAdvance'],
+            Left: ['setCarLeft', 'setCarRight'],
+            Right: ['setCarRight', 'setCarLeft']
         }[node.dir];
         const level = this.level;
         const distance = this.nextTemporary('distance');
-        const distanceInMillimeters = node.unit === 'cm'
-            ? `(10.0 * (${this.render(node.distance)}))`
-            : `(${this.render(node.distance)})`;
+        const distanceInMillimeters = node.unit === 'mm'
+            ? `(${this.render(node.distance)})`
+            : `(10.0 * (${this.render(node.distance)}))`;   // cm par défaut
 
         return [
             '{',
             `${this.indent(level + 1)}const double ${distance} = ${distanceInMillimeters};`,
-            `${this.indent(level + 1)}if (${distance} > 0 && speedMMPS > 0) {`,
-            `${this.indent(level + 2)}Omni.${method}(static_cast<int>(speedMMPS));`,
-            `${this.indent(level + 2)}delay(static_cast<unsigned long>(${distance} * 1000.0 / speedMMPS));`,
+            `${this.indent(level + 1)}if (${distance} != 0 && speedMMPS > 0) {`,
+            `${this.indent(level + 2)}if (${distance} > 0) {`,
+            `${this.indent(level + 3)}Omni.${method}(static_cast<int>(speedMMPS));`,
+            `${this.indent(level + 2)}} else {`,
+            `${this.indent(level + 3)}Omni.${opposite}(static_cast<int>(speedMMPS));`,
+            `${this.indent(level + 2)}}`,
+            `${this.indent(level + 2)}attendre(static_cast<unsigned long>(fabs(${distance}) * 1000.0 / speedMMPS));`,
             `${this.indent(level + 1)}}`,
             `${this.indent(level + 1)}Omni.setCarStop();`,
             `${this.indent(level)}}`
@@ -237,9 +323,8 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 
     visitSetSpeed(node: SetSpeed): string {
-        const multiplier = node.unit === 'cm' ? 10 : 1;
         const value = this.render(node.vitesse);
-        return `speedMMPS = ${multiplier === 1 ? `(${value})` : `(10.0 * (${value}))`};`;
+        return `speedMMPS = ${node.unit === 'cm' ? `(10.0 * (${value}))` : `(${value})`};`;
     }
 
     visitIf(node: If): string {
@@ -263,12 +348,12 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 
     visitVarDecl(node: VarDecl): string {
-        return `${this.compileType(this.required(node.type, 'type de variable'))} ${this.required(node.name, 'nom de variable')} = ${this.render(node.init)};`;
+        return `${this.compileType(this.required(node.type, 'type de variable'))} ${this.nom(node.name)} = ${this.render(node.init)};`;
     }
 
     private compileFunctionPrototype(node: Fonction): string {
         const parameters = node.params.map(param => this.visitParam(param)).join(', ');
-        return `${this.compileType(node.typeRet)} ${this.required(node.name, 'nom de fonction')}(${parameters});`;
+        return `${this.compileType(node.typeRet)} ${this.nom(node.name)}(${parameters});`;
     }
 
     private compileType(type: string): string {
@@ -277,8 +362,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 return 'bool';
             case 'double':
                 return 'double';
-            case 'int':
-                return 'int';
+            case 'int':      // un int Arduino fait 16 bits : getTimestamp() ou 60000 n'y tiennent pas
             case 'long':
                 return 'long';
             case 'string':
@@ -288,6 +372,15 @@ export class ArduinoCompiler implements SixSevenVisitor {
             default:
                 throw new Error(`Type non pris en charge : ${type}`);
         }
+    }
+
+    /** Nom C++ d'une fonction, d'un paramètre ou d'une variable du programme (`^` d'échappement Langium retiré). */
+    private nom(name: string | undefined): string {
+        return PREFIXE + this.required(name, 'nom').replace(/^\^/, '');
+    }
+
+    private estDouble(node: Expression): boolean {
+        return typeDe(node as unknown as AST.Expression) === 'double';
     }
 
     private render(node: { accept(visitor: SixSevenVisitor): unknown }): string {
@@ -320,6 +413,6 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 }
 
-export function compileToArduino(program: Program): string {
+export function compileToArduino(program: AST.Program): string {
     return new ArduinoCompiler().compile(program);
 }

@@ -17,7 +17,7 @@ l'interprète sur une scène simulée, puis envoie la suite des positions du rob
 cd SixSeven
 npm run serve                                  # page web : http://localhost:5173
 node bin/cli.js interpret examples/square.SixSeven [--scene obstacles] [-t]
-npm test                                       # 124 tests
+npm test                                       # 141 tests
 ```
 
 Dans la page : **Parse and Validate** (affiche les erreurs du validateur, ligne par ligne),
@@ -72,9 +72,14 @@ Dans la page : **Parse and Validate** (affiche les erreurs du validateur, ligne 
 | p5 installé à la racine du dépôt | `npm install` lancé au mauvais endroit | réinstallé dans `SixSeven/` avec version exacte |
 | Le littéral `long` n'avait pas de syntaxe | concept du métamodèle sans règle de grammaire (détecté par le test de couverture des exemples) | terminal `LONG` (`30000L`) + `ValueConverter` |
 
+## Compilateur
+
+Voir [PART_3_COMPILATEUR.md](PART_3_COMPILATEUR.md) : traduction, capteur à ultrasons, bugs corrigés et tests.
+
 ## Tests
 
 - `test/simulator/robot.test.ts` : déplacements, rotations, capteur, collisions.
+- `test/semantics/compiler.test.ts` : le code généré compile (g++), et suit la sémantique commune.
 - `test/semantics/interpreter.test.ts` : exemples du sujet (`square` revient au départ, `example` s'arrête à 60 s),
   unités, sens de rotation, division entière, court-circuit, portée des variables, récursion, erreurs d'exécution,
   `capteurs` sur la scène à obstacles sans jamais traverser un bloc.
