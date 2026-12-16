@@ -60,7 +60,7 @@ const VITESSE_DEFAUT_MMPS = 30;
  * Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré.
  */
 const CALIBRATION_ROTATION = 0.375;
-const CALIBRATION_DISTANCE = 2.0;
+const CALIBRATION_DISTANCE = 1.0;
 const CALIBRATION_LATERAL = 2.0;
 
 /** Distance fixe utilisée à la place du capteur, en cm. */

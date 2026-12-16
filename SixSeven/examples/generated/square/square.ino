@@ -25,7 +25,7 @@ unsigned long debutProgramme = 0; // getTimestamp() compte depuis le début de e
 // Calibration mesurée sur le robot : facteurs appliqués aux durées des mouvements.
 // Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré (voir docs/PART_3_COMPILATEUR.md).
 const double CALIBRATION_ROTATION = 0.375;  // Clock 90 tournait de ~240°
-const double CALIBRATION_DISTANCE = 2.0;    // Forward 30 cm parcourait ~15 cm
+const double CALIBRATION_DISTANCE = 1.0;
 const double CALIBRATION_LATERAL = 2.0;     // Left / Right : non mesuré
 const long DISTANCE_SIMULEE_CM = 5;
 
