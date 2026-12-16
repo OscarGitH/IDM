@@ -63,8 +63,8 @@ const CALIBRATION_ROTATION = 0.375;
 const CALIBRATION_DISTANCE = 2.0;
 const CALIBRATION_LATERAL = 2.0;
 
-/** Portée du capteur, en mm : sans écho, ou au-delà, il renvoie cette valeur (comme le simulateur, Robot.PORTEE_CAPTEUR). */
-const PORTEE_CAPTEUR_MM = 4000;
+/** Distance fixe utilisée à la place du capteur, en cm. */
+const DISTANCE_SIMULEE_CM = 5;
 
 export class ArduinoCompiler implements SixSevenVisitor {
     private temporaryIndex = 0;
@@ -115,6 +115,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 `const double CALIBRATION_ROTATION = ${CALIBRATION_ROTATION};  // Clock 90 tournait de ~240°`,
                 `const double CALIBRATION_DISTANCE = ${CALIBRATION_DISTANCE.toFixed(1)};    // Forward 30 cm parcourait ~15 cm`,
                 `const double CALIBRATION_LATERAL = ${CALIBRATION_LATERAL.toFixed(1)};     // Left / Right : non mesuré`,
+                `const long DISTANCE_SIMULEE_CM = ${DISTANCE_SIMULEE_CM};`,
             ].join('\n'),
             ...this.compileRuntime(),
             ...prototypes,
@@ -125,8 +126,6 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 '    TCCR1B = TCCR1B & 0xf8 | 0x01;',
                 '    TCCR2B = TCCR2B & 0xf8 | 0x01;',
                 '    Omni.PIDEnable(0.31, 0.01, 0, 10);',
-                '    pinMode(ULTRASON_TRIG, OUTPUT);',
-                '    pinMode(ULTRASON_ECHO, INPUT);',
                 '',
                 '    debutProgramme = millis();',
                 entry,
@@ -137,44 +136,18 @@ export class ArduinoCompiler implements SixSevenVisitor {
         ].filter(Boolean).join('\n\n') + '\n';
     }
 
-    /** Fonctions d'aide utilisées par le code généré : attente avec régulation PID, capteur à ultrasons. */
+    /** Fonction d'attente avec régulation PID. */
     private compileRuntime(): string[] {
-        return [
-            [
-                '// Attente pendant que les moteurs tournent. Omni.delayMS (et pas delay) : c\'est lui qui appelle',
-                '// PIDRegulate(), sans quoi la vitesse demandée n\'est jamais appliquée aux roues.',
-                '// delayMS prend un unsigned int (16 bits) : on découpe les longues attentes.',
-                'void attendre(unsigned long ms) {',
-                '    while (ms > 60000UL) {',
-                '        Omni.delayMS(60000U);',
-                '        ms -= 60000UL;',
-                '    }',
-                '    Omni.delayMS(static_cast<unsigned int>(ms));',
-                '}',
-            ].join('\n'),
-            [
-                '// Capteur à ultrasons, à l\'avant du robot.',
-                '// TODO : modèle et broches à confirmer avec l\'enseignant. Écrit pour un capteur à deux broches',
-                '// (trigger / echo, type HC-SR04) ; seules les constantes et lireDistanceMM() sont à adapter.',
-                'const int ULTRASON_TRIG = 6;',
-                'const int ULTRASON_ECHO = 13;',
-                'const unsigned long ULTRASON_TIMEOUT_US = 30000UL; // ~5 m aller-retour',
-                '',
-                '// Distance en mm jusqu\'au premier obstacle devant le robot',
-                `// (${PORTEE_CAPTEUR_MM} mm, la portée, s'il n'y a pas d'écho ou plus loin : comme le simulateur).`,
-                'double lireDistanceMM() {',
-                '    digitalWrite(ULTRASON_TRIG, LOW);',
-                '    delayMicroseconds(2);',
-                '    digitalWrite(ULTRASON_TRIG, HIGH);',
-                '    delayMicroseconds(10);',
-                '    digitalWrite(ULTRASON_TRIG, LOW);',
-                '    unsigned long duree = pulseIn(ULTRASON_ECHO, HIGH, ULTRASON_TIMEOUT_US);',
-                '    double distance = duree * 0.343 / 2.0; // son : 0,343 mm/µs, aller-retour',
-                `    if (duree == 0 || distance > ${PORTEE_CAPTEUR_MM}.0) return ${PORTEE_CAPTEUR_MM}.0;`,
-                '    return distance;',
-                '}',
-            ].join('\n'),
-        ];
+        return [[
+            '// Omni.delayMS appelle PIDRegulate() ; découper les attentes, car son argument est un int 16 bits.',
+            'void attendre(unsigned long ms) {',
+            '    while (ms > 60000UL) {',
+            '        Omni.delayMS(60000U);',
+            '        ms -= 60000UL;',
+            '    }',
+            '    Omni.delayMS(static_cast<unsigned int>(ms));',
+            '}',
+        ].join('\n')];
     }
 
     visitBloc(node: Bloc): string {
@@ -278,8 +251,9 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 
     visitGetDistance(node: GetDistance): string {
-        // arrondi à l'entier, en cm par défaut (comme l'interpréteur)
-        return node.unit === 'mm' ? 'lround(lireDistanceMM())' : 'lround(lireDistanceMM() / 10.0)';
+        return node.unit === 'mm'
+            ? '(DISTANCE_SIMULEE_CM * 10L)'
+            : 'DISTANCE_SIMULEE_CM';
     }
 
     visitGetTimestamp(_node: GetTimestamp): string {
