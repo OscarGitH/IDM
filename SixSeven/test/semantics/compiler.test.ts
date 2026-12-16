@@ -105,10 +105,12 @@ describe.skipIf(!GPP)("le code généré compile (g++ avec les bibliothèques du
 
 describe("sémantique commune avec l'interpréteur", () => {
 
-    test("getDistance() lit le capteur à ultrasons", async () => {
-        const ino = await compiler(entry("    var int d = getDistance() in cm\n    Forward d in cm"));
-        expect(ino).not.toMatch(/pas encore prise en charge/);
-        expect(ino).toMatch(/long ss_d = lround\(lireDistanceMM\(\) \/ 10\.0\);/);   // en cm par défaut, arrondi
+    test("getDistance() renvoie une distance fixe sans code capteur", async () => {
+        const ino = await compiler(entry("    var int d = getDistance() in cm\n    var int dMm = getDistance() in mm"));
+        expect(ino).toMatch(/const long DISTANCE_SIMULEE_CM = 5;/);
+        expect(ino).toMatch(/long ss_d = DISTANCE_SIMULEE_CM;/);
+        expect(ino).toMatch(/long ss_dMm = \(DISTANCE_SIMULEE_CM \* 10L\);/);
+        expect(ino).not.toMatch(/ULTRASON|lireDistanceMM|pulseIn|pinMode/);
     });
 
     test("les attentes passent par Omni.delayMS (sinon le PID ne régule pas et les roues ne tournent pas)", async () => {
