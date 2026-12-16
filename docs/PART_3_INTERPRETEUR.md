@@ -63,7 +63,8 @@ Le capteur simulé imite le HC-SR04 du vrai robot (`Robot.distanceDevant()`, `sr
 - **position** : au milieu de la face avant du robot (demandé par l'enseignant) ; la distance est comptée depuis l'avant,
   pas depuis le centre ;
 - **cône de 15°** : 7 rayons en éventail ; il renvoie l'écho le plus proche. Le cône est étroit de près et s'élargit au loin ;
-- **portée de 4 m** : au-delà, ou sans obstacle, il renvoie 4000 mm (le code Arduino généré fait de même).
+- **portée de 4 m** : au-delà, ou sans obstacle, il renvoie 4000 mm. Sur le robot, le capteur ne répond pas : le code Arduino renvoie pour l'instant une valeur fixe
+  de 5 cm (voir PART_3_COMPILATEUR.md), donc les programmes qui lisent le capteur s'y comportent différemment.
 
 Il est distinct de la **physique** (collisions), qui lance 11 rayons parallèles sur toute la largeur du robot, dans le sens
 du déplacement : un bloc qui touche le robot n'importe où l'arrête.
@@ -100,7 +101,7 @@ plus et le programme **bouclait à l'infini**.
 
 ## Compilateur
 
-Voir [PART_3_COMPILATEUR.md](PART_3_COMPILATEUR.md) : traduction, capteur à ultrasons, bugs corrigés et tests.
+Voir [PART_3_COMPILATEUR.md](PART_3_COMPILATEUR.md) : traduction, capteur (valeur fixe pour l'instant), bugs corrigés et tests.
 
 ## Tests
 

@@ -27,11 +27,10 @@ et `Firmata` : ce sont des versions d'avant Arduino 1.0, qui remplaceraient cell
 | Partie | Contenu |
 |---|---|
 | En-tête | `#include` et déclaration des 4 roues, repris de l'exemple du sujet |
-| Globales | `speedMMPS` (vitesse courante, 30 mm/s par défaut), `debutProgramme` (pour `getTimestamp()`) |
+| Globales | `speedMMPS` (vitesse courante, 30 mm/s par défaut), `debutProgramme` (pour `getTimestamp()`), `DISTANCE_SIMULEE_CM` (valeur fixe de `getDistance()`) |
 | `attendre(ms)` | attente pendant un mouvement, via `Omni.delayMS` |
-| `lireDistanceMM()` | lecture du capteur à ultrasons |
 | Fonctions du programme | prototypes puis définitions, noms préfixés `ss_` |
-| `setup()` | initialisation (PWM, PID, broches du capteur), puis le corps de **`entry`**, puis arrêt du robot |
+| `setup()` | initialisation (PWM, PID), puis le corps de **`entry`**, puis arrêt du robot |
 | `loop()` | vide |
 
 ## Traduction
@@ -48,7 +47,7 @@ et `Firmata` : ce sont des versions d'avant Arduino 1.0, qui remplaceraient cell
 | `Clock a` | `setCarRotateRight` (a > 0) ou `setCarRotateLeft`, attente `\|a\| × rayon / vitesse` (rayon = √2 × empattement / 2, comme `Omni4WD`) |
 | `setSpeed(v in mm)` | `speedMMPS = v` (`cm` : × 10) |
 | `getTimestamp()` | `millis() - debutProgramme` |
-| `getDistance() in cm` | `lround(lireDistanceMM() / 10.0)` (`mm` : sans division) |
+| `getDistance() in cm` | `DISTANCE_SIMULEE_CM`, valeur fixe de 5 cm (`mm` : `DISTANCE_SIMULEE_CM * 10L`) |
 
 Les unités par défaut sont les mêmes que dans l'interpréteur : **cm** pour les distances, **degrés** pour les angles.
 
@@ -68,16 +67,24 @@ Le code généré multiplie donc chaque durée par un facteur mesuré (constante
 Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré. Ces facteurs ont été mesurés à 150 mm/s : à une autre
 vitesse, la régulation PID (montée en vitesse) peut les faire varier.
 
-## Le capteur à ultrasons
+## Le capteur de distance (provisoire : valeur fixe)
 
-Le sujet ne donne ni le modèle du capteur ni ses broches. `lireDistanceMM()` est écrite pour un capteur à deux broches
-(trigger / echo, type HC-SR04) : impulsion de 10 µs sur trigger, durée de l'écho avec `pulseIn`, distance = durée × 0,343 / 2 mm.
-Sans écho (rien devant, timeout de 30 ms) ou au-delà de 4 m, elle renvoie **4 m**, la portée : c'est le même
-comportement que le capteur du simulateur (cône de 15° fixé à l'avant du robot, voir PART_3_INTERPRETEUR.md).
-Le vrai capteur, fixé à l'avant, mesure depuis la face avant du robot, comme le simulateur.
+Sur le robot, le capteur à ultrasons ne répond pas : aucun écho n'a été détecté sur les broches libres (6 et 13),
+quel que soit le branchement essayé, et le sujet ne donne ni le modèle du capteur ni ses broches.
 
-**Note** : les broches `ULTRASON_TRIG = 6` et `ULTRASON_ECHO = 13` sont provisoires.
-Pour un autre type de capteur, seul le corps de `lireDistanceMM()` (dans `compileRuntime()`) est à réécrire.
+En attendant, **`getDistance()` renvoie une valeur fixe** : `DISTANCE_SIMULEE_CM = 5` (5 cm, ou 50 en mm), sans aucun
+code de lecture (Oscar, commit `d5864eb`). Une première version lisait un capteur trigger / echo de type HC-SR04
+(`pulseIn`, 4 m sans écho, comme le simulateur) : elle a été retirée puisqu'elle ne mesurait rien sur ce robot.
+
+**Conséquence** : le robot et le simulateur ne se comportent plus pareil pour les programmes qui lisent le capteur.
+Le simulateur mesure vraiment la distance (capteur fixé à l'avant, cône de 15°, portée 4 m, voir PART_3_INTERPRETEUR.md),
+alors que le robot lit toujours 5 cm, comme s'il avait toujours un obstacle juste devant :
+
+- `capteurs.SixSeven` (seuil de 20 cm) tourne sans arrêt au lieu d'avancer ;
+- `example.SixSeven` (`Forward dist - 25 in cm`) recule de 20 cm à chaque tour.
+
+Quand les broches seront connues, il suffira de rétablir une fonction de lecture dans `compileRuntime()` et de la
+renvoyer depuis `visitGetDistance` (même convention que le simulateur : distance depuis l'avant, 4 m sans écho).
 
 ## Problèmes trouvés et corrigés
 
@@ -86,7 +93,7 @@ La première version générait du code qui ne compilait que pour 2 exemples sur
 | Problème | Conséquence | Correction |
 |---|---|---|
 | Appel de fonction utilisé comme instruction sans `;` | `square` (l'exemple du sujet) ne compilait pas | `;` ajouté dans `visitBloc` |
-| `getDistance()` générait un commentaire | `int dist = // ...;` : `capteurs` et `example` ne compilaient pas | `lireDistanceMM()` |
+| `getDistance()` générait un commentaire | `int dist = // ...;` : `capteurs` et `example` ne compilaient pas | lecture du capteur, puis valeur fixe (voir « Le capteur de distance ») |
 | Attente avec `delay()` | avec le PID activé, la vitesse n'est appliquée aux roues que dans `PIDRegulate()`, appelé par `Omni.delayMS()` : **le robot ne bougeait pas** | `attendre()` → `Omni.delayMS()`, découpé car il prend un `unsigned int` de 16 bits |
 | `entry` dans `loop()` | `loop()` est rappelée à l'infini : le programme recommençait sans fin | `entry` dans `setup()` |
 | `int` SixSeven → `int` Arduino (16 bits) | `int time = millis()` déborde après 32 s et `time < 60000` est toujours vrai : `example` ne s'arrêtait jamais | `long` |
@@ -105,7 +112,7 @@ La première version générait du code qui ne compilait que pour 2 exemples sur
   (un faux `Arduino.h` minimal est dans `test/semantics/arduino/`). L'exemple du sujet passe aussi, ce qui valide l'outil.
   Cas particuliers : appel comme instruction, `%` sur des `double`, noms `setup` / `delay` / `Omni`.
   Ignoré si g++ n'est pas installé.
-- **Sémantique commune avec l'interpréteur** : capteur lu, attentes avec `Omni.delayMS`, cm par défaut, conversion
+- **Sémantique commune avec l'interpréteur** : `getDistance()` renvoie la valeur fixe sans code capteur, attentes avec `Omni.delayMS`, cm par défaut, conversion
   exacte des degrés, `entry` exécuté une fois, `int` → `long`, distance négative.
 
 **Verify Arduino** (14/12) : l'exemple du sujet et les 6 exemples compilés passent avec `arduino-cli compile
@@ -118,4 +125,4 @@ du sujet. La carte du robot est une **Nexus duino** (clone Arduino Duemilanove, 
 - **Rotation** : sur le robot, sa durée dépend de `setSpeed` (vitesse des roues) ; dans le simulateur elle est fixe (90 °/s).
 - **Pas de détection de collision** : le robot réel s'arrête contre un obstacle, mais le programme continue d'attendre.
 - **Division par zéro** : erreur d'exécution dans l'interpréteur, comportement indéfini sur Arduino.
-- Le capteur bloque jusqu'à 30 ms par lecture (`pulseIn`), pendant lesquelles le PID n'est pas régulé.
+- **Capteur non branché** : `getDistance()` renvoie toujours 5 cm sur le robot (voir plus haut).
