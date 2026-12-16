@@ -116,6 +116,7 @@ describe("sémantique commune avec l'interpréteur", () => {
     test("les attentes passent par Omni.delayMS (sinon le PID ne régule pas et les roues ne tournent pas)", async () => {
         const ino = await compiler(entry("    Forward 10 in cm\n    Clock 90"));
         expect(ino).toMatch(/Omni\.delayMS\(/);
+        expect(ino).not.toMatch(/\/\/|\/\*/);
         expect(ino).not.toMatch(/[^.\w]delay\(/);
     });
 
