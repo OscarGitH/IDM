@@ -1,6 +1,6 @@
 let void entry () {
     setSpeed(200 mm) // distance per second (here 200mm/s)
-    var int time = getTimestamp()
+    var long time = getTimestamp()
     loop time < 60000
     {
         var int dist = getDistance() in cm

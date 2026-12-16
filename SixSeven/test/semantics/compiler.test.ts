@@ -108,8 +108,8 @@ describe("sémantique commune avec l'interpréteur", () => {
     test("getDistance() renvoie une distance fixe sans code capteur", async () => {
         const ino = await compiler(entry("    var int d = getDistance() in cm\n    var int dMm = getDistance() in mm"));
         expect(ino).toMatch(/const long DISTANCE_SIMULEE_CM = 5;/);
-        expect(ino).toMatch(/long ss_d = DISTANCE_SIMULEE_CM;/);
-        expect(ino).toMatch(/long ss_dMm = \(DISTANCE_SIMULEE_CM \* 10L\);/);
+        expect(ino).toMatch(/int ss_d = DISTANCE_SIMULEE_CM;/);
+        expect(ino).toMatch(/int ss_dMm = \(DISTANCE_SIMULEE_CM \* 10L\);/);
         expect(ino).not.toMatch(/ULTRASON|lireDistanceMM|pulseIn|pinMode/);
     });
 
@@ -138,9 +138,20 @@ describe("sémantique commune avec l'interpréteur", () => {
         expect(dansSetup || loopArrete).toBe(true);
     });
 
-    test("int compilé en long : un int Arduino fait 16 bits et getTimestamp() déborde après 32 s", async () => {
-        const ino = await compiler(entry("    var int t = getTimestamp()\n    Forward 10 in cm"));
-        expect(ino).toMatch(/long ss_t = /);
+    test("int compilé en int, long compilé en long", async () => {
+        const ino = await compiler(entry("    var int t = 3\n    var long l = getTimestamp()\n    Forward t in cm"));
+        expect(ino).toMatch(/\bint ss_t = 3;/);
+        expect(ino).toMatch(/long ss_l = /);
+    });
+
+    test("mouvements comme dans l'exemple du sujet (Omni.demoActions) : rampe de montée, palier, rampe de descente", async () => {
+        const ino = await compiler(entry("    Forward 30 in cm\n    Clock 90"));
+        const mouvement = corps(ino, "void mouvement(");
+        expect(mouvement).toMatch(/\(Omni\.\*action\)\(0\);\s*Omni\.setCarSpeedMMPS\([^;]*RAMPE_MS\);\s*attendre\([^;]*\);\s*Omni\.setCarSlow2Stop\(RAMPE_MS\);/);
+        const setup = corps(ino, "void setup()");
+        expect(setup).toMatch(/mouvement\(&Omni4WD::setCarAdvance, /);
+        expect(setup).toMatch(/mouvement\(&Omni4WD::setCarRotateRight, /);
+        expect(setup).toMatch(/Omni\.setCarStop\(\);\s*Omni\.delayMS\(ARRET_FIN_MS\);\s*\}$/);   // arrêt final régulé
     });
 
     test("distance négative calculée à l'exécution : le robot va dans l'autre sens", async () => {

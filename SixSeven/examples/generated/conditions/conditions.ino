@@ -24,10 +24,13 @@ unsigned long debutProgramme = 0; // getTimestamp() compte depuis le début de e
 
 // Calibration mesurée sur le robot : facteurs appliqués aux durées des mouvements.
 // Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré (voir docs/PART_3_COMPILATEUR.md).
-const double CALIBRATION_ROTATION = 0.375;  // Clock 90 tournait de ~240°
-const double CALIBRATION_DISTANCE = 1.0;    // Forward 30 cm parcourait ~15 cm
-const double CALIBRATION_LATERAL = 2.0;     // Left / Right : non mesuré
+const double CALIBRATION_ROTATION = 0.275;   // réglé sur le robot (0,35 et 0,31 tournaient trop)
+const double CALIBRATION_DISTANCE = 0.5;    // Forward / Backward
 const long DISTANCE_SIMULEE_CM = 5;
+
+// Enchaînement des mouvements de l'exemple du sujet (Omni.demoActions) : rampes de montée et de descente.
+const unsigned int RAMPE_MS = 500;
+const unsigned int ARRET_FIN_MS = 1500;
 
 // Omni.delayMS appelle PIDRegulate() ; découper les attentes, car son argument est un int 16 bits.
 void attendre(unsigned long ms) {
@@ -38,6 +41,26 @@ void attendre(unsigned long ms) {
     Omni.delayMS(static_cast<unsigned int>(ms));
 }
 
+// Un mouvement comme dans Omni.demoActions() (exemple du sujet) : action(0), montée en vitesse sur RAMPE_MS,
+// vitesse constante, ralentissement sur RAMPE_MS. Chaque rampe parcourt vitesse × RAMPE_MS / 2 :
+// distance = vitesse × (palier + RAMPE_MS). Trop court pour atteindre la vitesse : vitesse réduite, sans palier.
+// mm : distance à parcourir par le robot (pour une rotation : longueur de l'arc décrit par les roues).
+void mouvement(int (Omni4WD::*action)(int), double mm) {
+    if (mm <= 0 || speedMMPS <= 0) {
+        return;
+    }
+    double vitesse = speedMMPS;
+    double palierMs = mm * 1000.0 / vitesse - RAMPE_MS;
+    if (palierMs < 0) {
+        vitesse = mm * 1000.0 / RAMPE_MS;
+        palierMs = 0;
+    }
+    (Omni.*action)(0);
+    Omni.setCarSpeedMMPS(static_cast<int>(vitesse), RAMPE_MS);
+    attendre(static_cast<unsigned long>(palierMs));
+    Omni.setCarSlow2Stop(RAMPE_MS);
+}
+
 // entry : exécuté une seule fois (loop() est rappelée à l'infini par l'Arduino)
 void setup() {
     TCCR1B = TCCR1B & 0xf8 | 0x01;
@@ -45,68 +68,52 @@ void setup() {
     Omni.PIDEnable(0.31, 0.01, 0, 10);
 
     debutProgramme = millis();
-    long ss_a = 7L;
-    long ss_b = (-(3L));
-    long ss_c = (((((+(ss_a))) * (((ss_b) + (2L))))) % (4L));
+    int ss_a = 7;
+    int ss_b = (-(3));
+    long ss_c = (((((+(ss_a))) * (((ss_b) + (2))))) % (4));
     double ss_d = ((ss_a) / (2.0));
     bool ss_fini = false;
     String ss_nom = "SixSeven";
-    if (((((((ss_a) > (0L))) && (((ss_b) < (0L))))) || ((((!(ss_fini))) != (true))))) {
+    if (((((((ss_a) > (0))) && (((ss_b) < (0))))) || ((((!(ss_fini))) != (true))))) {
         {
             const double _distance0 = (10.0 * (ss_a));
-            if (_distance0 != 0 && speedMMPS > 0) {
-                if (_distance0 > 0) {
-                    Omni.setCarAdvance(static_cast<int>(speedMMPS));
-                } else {
-                    Omni.setCarBackoff(static_cast<int>(speedMMPS));
-                }
-                attendre(static_cast<unsigned long>(fabs(_distance0) * 1000.0 / speedMMPS * CALIBRATION_DISTANCE));
+            if (_distance0 > 0) {
+                mouvement(&Omni4WD::setCarAdvance, _distance0 * CALIBRATION_DISTANCE);
+            } else {
+                mouvement(&Omni4WD::setCarBackoff, -_distance0 * CALIBRATION_DISTANCE);
             }
-            Omni.setCarStop();
         }
     } else {
         {
-            const double _distance1 = (10.0 * (1L));
-            if (_distance1 != 0 && speedMMPS > 0) {
-                if (_distance1 > 0) {
-                    Omni.setCarBackoff(static_cast<int>(speedMMPS));
-                } else {
-                    Omni.setCarAdvance(static_cast<int>(speedMMPS));
-                }
-                attendre(static_cast<unsigned long>(fabs(_distance1) * 1000.0 / speedMMPS * CALIBRATION_DISTANCE));
+            const double _distance1 = (10.0 * (1));
+            if (_distance1 > 0) {
+                mouvement(&Omni4WD::setCarBackoff, _distance1 * CALIBRATION_DISTANCE);
+            } else {
+                mouvement(&Omni4WD::setCarAdvance, -_distance1 * CALIBRATION_DISTANCE);
             }
-            Omni.setCarStop();
         }
     }
-    if (((ss_a) == (7L))) {
-        if (((((ss_b) != (0L))) && (((ss_c) >= (0L))))) {
+    if (((ss_a) == (7))) {
+        if (((((ss_b) != (0))) && (((ss_c) >= (0))))) {
             {
-                const double _angle2 = ((45L) * PI / 180.0);
-                if (_angle2 != 0 && speedMMPS > 0) {
-                    if (_angle2 > 0) {
-                        Omni.setCarRotateRight(static_cast<int>(speedMMPS));
-                    } else {
-                        Omni.setCarRotateLeft(static_cast<int>(speedMMPS));
-                    }
-                    const double rotationRadius = sqrt(pow(Omni.getWheelspan() / 2.0, 2) * 2.0);
-                    attendre(static_cast<unsigned long>(fabs(_angle2) * rotationRadius * 1000.0 / speedMMPS * CALIBRATION_ROTATION));
+                const double _angle2 = ((45) * PI / 180.0);
+                const double _arc3 = fabs(_angle2) * sqrt(pow(Omni.getWheelspan() / 2.0, 2) * 2.0) * CALIBRATION_ROTATION;
+                if (_angle2 > 0) {
+                    mouvement(&Omni4WD::setCarRotateRight, _arc3);
+                } else {
+                    mouvement(&Omni4WD::setCarRotateLeft, _arc3);
                 }
-                Omni.setCarStop();
             }
         } else {
             if (((ss_d) <= (3.5))) {
                 {
-                    const double _angle3 = (((-(45L))) * PI / 180.0);
-                    if (_angle3 != 0 && speedMMPS > 0) {
-                        if (_angle3 > 0) {
-                            Omni.setCarRotateRight(static_cast<int>(speedMMPS));
-                        } else {
-                            Omni.setCarRotateLeft(static_cast<int>(speedMMPS));
-                        }
-                        const double rotationRadius = sqrt(pow(Omni.getWheelspan() / 2.0, 2) * 2.0);
-                        attendre(static_cast<unsigned long>(fabs(_angle3) * rotationRadius * 1000.0 / speedMMPS * CALIBRATION_ROTATION));
+                    const double _angle4 = (((-(45))) * PI / 180.0);
+                    const double _arc5 = fabs(_angle4) * sqrt(pow(Omni.getWheelspan() / 2.0, 2) * 2.0) * CALIBRATION_ROTATION;
+                    if (_angle4 > 0) {
+                        mouvement(&Omni4WD::setCarRotateRight, _arc5);
+                    } else {
+                        mouvement(&Omni4WD::setCarRotateLeft, _arc5);
                     }
-                    Omni.setCarStop();
                 }
             }
         }
@@ -117,7 +124,9 @@ void setup() {
     while ((!(ss_fini))) {
         ss_fini = true;
     }
+    // fin, comme demoActions : setCarStop() puis delayMS pour que le PID arrête les roues
     Omni.setCarStop();
+    Omni.delayMS(ARRET_FIN_MS);
 }
 
 void loop() {

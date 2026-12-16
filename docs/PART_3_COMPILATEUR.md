@@ -37,21 +37,42 @@ et `Firmata` : ce sont des versions d'avant Arduino 1.0, qui remplaceraient cell
 
 | SixSeven | Arduino |
 |---|---|
-| `int`, `long` | `long` (un `int` Arduino fait 16 bits) ; littéraux entiers suffixés `L` |
+| `int` / `long` | `int` (16 bits sur Arduino : déborde à 32767) / `long` (32 bits) |
 | `double`, `bool`, `string` | `double`, `bool`, `String` |
 | `let T f(...)` / `var T x = e` | `T ss_f(...)` / `T ss_x = e;` |
 | `loop c { }` / `if c { } else { }` | `while (c) { }` / `if (c) { } else { }` |
 | `a ^ b` (booléens) | `a != b` |
 | `a % b` avec un `double` | `fmod(a, b)` |
-| `Forward` / `Backward` / `Left` / `Right d` | `Omni.setCarAdvance` / `setCarBackoff` / `setCarLeft` / `setCarRight`, attente `\|d\| / vitesse`, `setCarStop()` ; d < 0 → sens opposé |
-| `Clock a` | `setCarRotateRight` (a > 0) ou `setCarRotateLeft`, attente `\|a\| × rayon / vitesse` (rayon = √2 × empattement / 2, comme `Omni4WD`) |
+| `Forward` / `Backward` / `Left` / `Right d` | `mouvement(&Omni4WD::setCarAdvance / setCarBackoff / setCarLeft / setCarRight, \|d\| × calibration)` ; d < 0 → sens opposé |
+| `Clock a` | `mouvement(&Omni4WD::setCarRotateRight` (a > 0) ou `setCarRotateLeft, \|a\| × rayon × CALIBRATION_ROTATION)` (rayon = √2 × empattement / 2, comme `Omni4WD`) |
 | `setSpeed(v in mm)` | `speedMMPS = v` (`cm` : × 10) |
 | `getTimestamp()` | `millis() - debutProgramme` |
 | `getDistance() in cm` | `DISTANCE_SIMULEE_CM`, valeur fixe de 5 cm (`mm` : `DISTANCE_SIMULEE_CM * 10L`) |
 
 Les unités par défaut sont les mêmes que dans l'interpréteur : **cm** pour les distances, **degrés** pour les angles.
 
+## Enchaînement des mouvements (comme l'exemple du sujet)
+
+Chaque mouvement suit `Omni.demoActions()`, appelé par l'exemple fourni `RB0021_Omni4WD_PID.ino` (`demoActions(30, 1500, 500)`) :
+
+```cpp
+(Omni.*action)(0);                       // sens du mouvement, vitesse 0
+Omni.setCarSpeedMMPS(vitesse, RAMPE_MS); // montée en vitesse sur 500 ms (régulée par le PID)
+attendre(palierMs);                      // vitesse constante
+Omni.setCarSlow2Stop(RAMPE_MS);          // ralentissement jusqu'à 0 sur 500 ms
+```
+
+Chaque rampe parcourt `vitesse × RAMPE_MS / 2`, donc `distance = vitesse × (palier + RAMPE_MS)` et
+`palier = distance / vitesse − RAMPE_MS`. Si la distance est trop courte pour atteindre la vitesse, la vitesse est
+réduite (`distance / RAMPE_MS`) et il n'y a pas de palier. À la fin de `entry`, comme `demoActions` :
+`setCarStop()` puis `delayMS(ARRET_FIN_MS)`, sinon le PID n'applique pas l'arrêt.
+
+Avant, le mouvement démarrait d'un coup à pleine vitesse et `setCarStop()` n'était jamais régulé : le robot
+enchaînait les mouvements sans s'arrêter.
+
 ## Calibration sur le robot
+
+⚠️ Les facteurs ci-dessous ont été mesurés **avant** l'enchaînement de `demoActions` : à remesurer.
 
 Les durées calculées avec le modèle de `Omni4WD` ne donnent pas les bons mouvements sur le robot réel :
 la bibliothèque suppose un empattement de 300 mm alors que le robot mesure ~20 cm × ~22 cm entre les roues
@@ -60,9 +81,8 @@ Le code généré multiplie donc chaque durée par un facteur mesuré (constante
 
 | Constante | Valeur | Mesure (square, 150 mm/s) |
 |---|---|---|
-| `CALIBRATION_ROTATION` | 0,375 | `Clock 90` tournait de ~240° (square dessinait un triangle) |
-| `CALIBRATION_DISTANCE` | 2 | `Forward 30 in cm` parcourait ~15 cm |
-| `CALIBRATION_LATERAL` | 2 | non mesuré (même valeur qu'en ligne droite) |
+| `CALIBRATION_ROTATION` | 0,275 | théorie : `CALIBRATION_DISTANCE` × 210 / 300 = 0,35 (empattement réel ~210 mm au lieu de 300) ; réglé sur le robot : 0,35 puis 0,31 tournaient encore trop |
+| `CALIBRATION_DISTANCE` | 0,5 | réglé sur le robot avec l'enchaînement de `demoActions` (16/12) |
 
 Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré. Ces facteurs ont été mesurés à 150 mm/s : à une autre
 vitesse, la régulation PID (montée en vitesse) peut les faire varier.
@@ -96,7 +116,6 @@ La première version générait du code qui ne compilait que pour 2 exemples sur
 | `getDistance()` générait un commentaire | `int dist = // ...;` : `capteurs` et `example` ne compilaient pas | lecture du capteur, puis valeur fixe (voir « Le capteur de distance ») |
 | Attente avec `delay()` | avec le PID activé, la vitesse n'est appliquée aux roues que dans `PIDRegulate()`, appelé par `Omni.delayMS()` : **le robot ne bougeait pas** | `attendre()` → `Omni.delayMS()`, découpé car il prend un `unsigned int` de 16 bits |
 | `entry` dans `loop()` | `loop()` est rappelée à l'infini : le programme recommençait sans fin | `entry` dans `setup()` |
-| `int` SixSeven → `int` Arduino (16 bits) | `int time = millis()` déborde après 32 s et `time < 60000` est toujours vrai : `example` ne s'arrêtait jamais | `long` |
 | Unité par défaut en mm | `Forward 30` : 3 cm sur le robot, 30 cm dans le simulateur | cm par défaut |
 | Distance négative à l'exécution ignorée | `Forward dist - 25` ne faisait rien si `dist < 25` | sens opposé |
 | `%` sur des `double` | erreur C++ | `fmod` |
@@ -113,7 +132,7 @@ La première version générait du code qui ne compilait que pour 2 exemples sur
   Cas particuliers : appel comme instruction, `%` sur des `double`, noms `setup` / `delay` / `Omni`.
   Ignoré si g++ n'est pas installé.
 - **Sémantique commune avec l'interpréteur** : `getDistance()` renvoie la valeur fixe sans code capteur, attentes avec `Omni.delayMS`, cm par défaut, conversion
-  exacte des degrés, `entry` exécuté une fois, `int` → `long`, distance négative.
+  exacte des degrés, `entry` exécuté une fois, `int` → `int` et `long` → `long`, distance négative.
 
 **Verify Arduino** (14/12) : l'exemple du sujet et les 6 exemples compilés passent avec `arduino-cli compile
 --fqbn arduino:avr:uno` (celui de l'IDE 2) : environ 11,5 Ko de programme (36 %) et 800 octets de RAM (39 %), comme l'exemple

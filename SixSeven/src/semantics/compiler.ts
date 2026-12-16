@@ -40,7 +40,7 @@ import { typeDe } from '../language/six-seven-validator.js';
 //   - distances en cm par défaut, angles en degrés par défaut, Clock > 0 = sens horaire ;
 //   - une distance négative va dans l'autre sens ; durée d'un déplacement = distance / vitesse ;
 //   - `entry` est exécuté UNE fois (dans setup()) ; getTimestamp() = ms depuis le début du programme ;
-//   - int et long SixSeven -> long Arduino (un int Arduino fait 16 bits : déborde à 32767).
+//   - int SixSeven -> int Arduino (16 bits : déborde à 32767), long SixSeven -> long Arduino (32 bits).
 
 const INDENT = '    ';
 
@@ -54,14 +54,24 @@ const VITESSE_DEFAUT_MMPS = 30;
  * Calibration mesurée sur le robot (14/12, square à 150 mm/s) : les durées calculées avec le modèle de Omni4WD
  * ne donnent pas les bons mouvements (empattement réel ~21 cm au lieu des 30 cm supposés, glissement des roues
  * mecanum, régulation PID). On multiplie donc chaque durée par un facteur mesuré :
- *   - rotation : `Clock 90` tournait de ~240° sans correction (180° avec 0,75)  -> 90 / 240 = 0,375 ;
- *   - avant / arrière : `Forward 30 in cm` parcourait ~15 cm                    -> 300 / 150 = 2 ;
- *   - côté : pas encore mesuré, on suppose le même facteur qu'en ligne droite.
+ *   - rotation : même rapport vitesse réelle / consigne que la ligne droite, et empattement réel (a + b ≈ 210 mm)
+ *     au lieu des 300 mm de Omni4WD -> CALIBRATION_DISTANCE × 210 / 300 = 0,35 en théorie ;
+ *     réglé sur le robot (16/12) : 0,35 puis 0,31 tournaient encore trop -> 0,275 ;
+ *   - avant / arrière : 0,5, réglé sur le robot avec l'enchaînement de demoActions (16/12) ;
+ *   - côté (Left / Right) : aucune correction, la distance demandée est utilisée telle quelle.
+ * Les facteurs s'appliquent à la distance : durée ≈ distance × facteur / vitesse + RAMPE_MS.
  * Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré.
  */
-const CALIBRATION_ROTATION = 0.375;
-const CALIBRATION_DISTANCE = 1.0;
-const CALIBRATION_LATERAL = 2.0;
+const CALIBRATION_ROTATION = 0.275;
+const CALIBRATION_DISTANCE = 0.5;
+
+/**
+ * Enchaînement des mouvements repris de l'exemple du sujet (RB0021_Omni4WD_PID : Omni.demoActions(30, 1500, 500)) :
+ * action(0), montée en vitesse sur RAMPE_MS (setCarSpeedMMPS), vitesse constante, ralentissement sur RAMPE_MS
+ * (setCarSlow2Stop) ; à la fin, setCarStop() puis delayMS pour que le PID arrête vraiment les roues.
+ */
+const RAMPE_MS = 500;
+const ARRET_FIN_MS = 1500;
 
 /** Distance fixe utilisée à la place du capteur, en cm. */
 const DISTANCE_SIMULEE_CM = 5;
@@ -112,10 +122,13 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 '',
                 '// Calibration mesurée sur le robot : facteurs appliqués aux durées des mouvements.',
                 '// Pour réajuster : nouvelle valeur = ancienne × voulu / mesuré (voir docs/PART_3_COMPILATEUR.md).',
-                `const double CALIBRATION_ROTATION = ${CALIBRATION_ROTATION};  // Clock 90 tournait de ~240°`,
-                `const double CALIBRATION_DISTANCE = ${CALIBRATION_DISTANCE.toFixed(1)};    // Forward 30 cm parcourait ~15 cm`,
-                `const double CALIBRATION_LATERAL = ${CALIBRATION_LATERAL.toFixed(1)};     // Left / Right : non mesuré`,
+                `const double CALIBRATION_ROTATION = ${CALIBRATION_ROTATION};   // réglé sur le robot (0,35 et 0,31 tournaient trop)`,
+                `const double CALIBRATION_DISTANCE = ${CALIBRATION_DISTANCE.toFixed(1)};    // Forward / Backward`,
                 `const long DISTANCE_SIMULEE_CM = ${DISTANCE_SIMULEE_CM};`,
+                '',
+                '// Enchaînement des mouvements de l\'exemple du sujet (Omni.demoActions) : rampes de montée et de descente.',
+                `const unsigned int RAMPE_MS = ${RAMPE_MS};`,
+                `const unsigned int ARRET_FIN_MS = ${ARRET_FIN_MS};`,
             ].join('\n'),
             ...this.compileRuntime(),
             ...prototypes,
@@ -129,7 +142,9 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 '',
                 '    debutProgramme = millis();',
                 entry,
+                '    // fin, comme demoActions : setCarStop() puis delayMS pour que le PID arrête les roues',
                 '    Omni.setCarStop();',
+                '    Omni.delayMS(ARRET_FIN_MS);',
                 '}',
             ].join('\n'),
             'void loop() {\n    // rien : le programme est terminé\n}'
@@ -146,6 +161,26 @@ export class ArduinoCompiler implements SixSevenVisitor {
             '        ms -= 60000UL;',
             '    }',
             '    Omni.delayMS(static_cast<unsigned int>(ms));',
+            '}',
+        ].join('\n'), [
+            '// Un mouvement comme dans Omni.demoActions() (exemple du sujet) : action(0), montée en vitesse sur RAMPE_MS,',
+            '// vitesse constante, ralentissement sur RAMPE_MS. Chaque rampe parcourt vitesse × RAMPE_MS / 2 :',
+            '// distance = vitesse × (palier + RAMPE_MS). Trop court pour atteindre la vitesse : vitesse réduite, sans palier.',
+            '// mm : distance à parcourir par le robot (pour une rotation : longueur de l\'arc décrit par les roues).',
+            'void mouvement(int (Omni4WD::*action)(int), double mm) {',
+            '    if (mm <= 0 || speedMMPS <= 0) {',
+            '        return;',
+            '    }',
+            '    double vitesse = speedMMPS;',
+            '    double palierMs = mm * 1000.0 / vitesse - RAMPE_MS;',
+            '    if (palierMs < 0) {',
+            '        vitesse = mm * 1000.0 / RAMPE_MS;',
+            '        palierMs = 0;',
+            '    }',
+            '    (Omni.*action)(0);',
+            '    Omni.setCarSpeedMMPS(static_cast<int>(vitesse), RAMPE_MS);',
+            '    attendre(static_cast<unsigned long>(palierMs));',
+            '    Omni.setCarSlow2Stop(RAMPE_MS);',
             '}',
         ].join('\n')];
     }
@@ -234,8 +269,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
     }
 
     visitIntLiteral(node: IntLiteral): string {
-        // suffixe L : les calculs se font en long (32 bits), pas en int Arduino (16 bits)
-        return `${this.required(node.valeur, 'valeur numérique')}L`;
+        return `${this.required(node.valeur, 'valeur numérique')}`;
     }
 
     visitLongLiteral(node: LongLiteral): string {
@@ -263,25 +297,22 @@ export class ArduinoCompiler implements SixSevenVisitor {
     visitClock(node: Clock): string {
         const level = this.level;
         const angle = this.nextTemporary('angle');
+        const arc = this.nextTemporary('arc');
         const angleInRadians = node.unit === 'rad'
             ? `(${this.render(node.angle)})`
             : `((${this.render(node.angle)}) * PI / 180.0)`;
 
-        // Omni4WD fait tourner les roues à speedMMPS sur un cercle de rayon sqrt(2) * empattement / 2 :
-        // la rotation dure angle * rayon / vitesse, corrigée par la calibration mesurée sur le robot.
+        // Omni4WD fait tourner le robot à speedMMPS sur un cercle de rayon sqrt(2) * empattement / 2 :
+        // l'arc à parcourir est angle * rayon, corrigé par la calibration mesurée sur le robot.
         return [
             '{',
             `${this.indent(level + 1)}const double ${angle} = ${angleInRadians};`,
-            `${this.indent(level + 1)}if (${angle} != 0 && speedMMPS > 0) {`,
-            `${this.indent(level + 2)}if (${angle} > 0) {`,
-            `${this.indent(level + 3)}Omni.setCarRotateRight(static_cast<int>(speedMMPS));`,
-            `${this.indent(level + 2)}} else {`,
-            `${this.indent(level + 3)}Omni.setCarRotateLeft(static_cast<int>(speedMMPS));`,
-            `${this.indent(level + 2)}}`,
-            `${this.indent(level + 2)}const double rotationRadius = sqrt(pow(Omni.getWheelspan() / 2.0, 2) * 2.0);`,
-            `${this.indent(level + 2)}attendre(static_cast<unsigned long>(fabs(${angle}) * rotationRadius * 1000.0 / speedMMPS * CALIBRATION_ROTATION));`,
+            `${this.indent(level + 1)}const double ${arc} = fabs(${angle}) * sqrt(pow(Omni.getWheelspan() / 2.0, 2) * 2.0) * CALIBRATION_ROTATION;`,
+            `${this.indent(level + 1)}if (${angle} > 0) {`,
+            `${this.indent(level + 2)}mouvement(&Omni4WD::setCarRotateRight, ${arc});`,
+            `${this.indent(level + 1)}} else {`,
+            `${this.indent(level + 2)}mouvement(&Omni4WD::setCarRotateLeft, ${arc});`,
             `${this.indent(level + 1)}}`,
-            `${this.indent(level + 1)}Omni.setCarStop();`,
             `${this.indent(level)}}`
         ].join('\n');
     }
@@ -294,7 +325,8 @@ export class ArduinoCompiler implements SixSevenVisitor {
             Left: ['setCarLeft', 'setCarRight'],
             Right: ['setCarRight', 'setCarLeft']
         }[node.dir];
-        const calibration = node.dir === 'Left' || node.dir === 'Right' ? 'CALIBRATION_LATERAL' : 'CALIBRATION_DISTANCE';
+        // Forward / Backward : corrigés par CALIBRATION_DISTANCE ; Left / Right : sans correction
+        const calibration = node.dir === 'Left' || node.dir === 'Right' ? '' : ' * CALIBRATION_DISTANCE';
         const level = this.level;
         const distance = this.nextTemporary('distance');
         const distanceInMillimeters = node.unit === 'mm'
@@ -304,15 +336,11 @@ export class ArduinoCompiler implements SixSevenVisitor {
         return [
             '{',
             `${this.indent(level + 1)}const double ${distance} = ${distanceInMillimeters};`,
-            `${this.indent(level + 1)}if (${distance} != 0 && speedMMPS > 0) {`,
-            `${this.indent(level + 2)}if (${distance} > 0) {`,
-            `${this.indent(level + 3)}Omni.${method}(static_cast<int>(speedMMPS));`,
-            `${this.indent(level + 2)}} else {`,
-            `${this.indent(level + 3)}Omni.${opposite}(static_cast<int>(speedMMPS));`,
-            `${this.indent(level + 2)}}`,
-            `${this.indent(level + 2)}attendre(static_cast<unsigned long>(fabs(${distance}) * 1000.0 / speedMMPS * ${calibration}));`,
+            `${this.indent(level + 1)}if (${distance} > 0) {`,
+            `${this.indent(level + 2)}mouvement(&Omni4WD::${method}, ${distance}${calibration});`,
+            `${this.indent(level + 1)}} else {`,
+            `${this.indent(level + 2)}mouvement(&Omni4WD::${opposite}, -${distance}${calibration});`,
             `${this.indent(level + 1)}}`,
-            `${this.indent(level + 1)}Omni.setCarStop();`,
             `${this.indent(level)}}`
         ].join('\n');
     }
@@ -357,7 +385,8 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 return 'bool';
             case 'double':
                 return 'double';
-            case 'int':      // un int Arduino fait 16 bits : getTimestamp() ou 60000 n'y tiennent pas
+            case 'int':      // attention : un int Arduino fait 16 bits (-32768..32767)
+                return 'int';
             case 'long':
                 return 'long';
             case 'string':
