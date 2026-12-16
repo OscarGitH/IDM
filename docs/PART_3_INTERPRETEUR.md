@@ -17,7 +17,7 @@ l'interprète sur une scène simulée, puis envoie la suite des positions du rob
 cd SixSeven
 npm run serve                                  # page web : http://localhost:5173
 node bin/cli.js interpret examples/square.SixSeven [--scene obstacles] [-t]
-npm test                                       # 141 tests
+npm test                                       # 143 tests
 ```
 
 Dans la page : **Parse and Validate** (affiche les erreurs du validateur, ligne par ligne),
@@ -36,7 +36,7 @@ Dans la page : **Parse and Validate** (affiche les erreurs du validateur, ligne 
 | Collisions | le robot s'arrête contre un mur ou un bloc ; la rotation sur place ne les teste pas |
 | `int / int` | **tronqué** comme en C (`7 / 2 = 3`) ; division ou modulo par 0 → erreur d'exécution |
 | `getTimestamp()` | temps **simulé** en ms (`long`) |
-| `getDistance()` | distance du **centre** du robot au premier obstacle devant lui, sur **toute sa largeur**, arrondie (cm par défaut) |
+| `getDistance()` | capteur **fixé à l'avant** : distance de la **face avant** au premier obstacle dans un **cône de 15°**, arrondie (cm par défaut) ; **4 m** (la portée) s'il n'y a rien |
 
 ⚠️ Pour Oscar : sur Arduino un `int` fait 16 bits, `getTimestamp()` déborde au bout de 32 s s'il est stocké dans un `int`.
 
@@ -56,13 +56,39 @@ Dans la page : **Parse and Validate** (affiche les erreurs du validateur, ligne 
 - **Scènes** : `SCENES` dans `scene.ts` (vide, obstacles), partagé par la page et le CLI (`--scene`).
 - **CLI `interpret`** : permet de tester l'interpréteur sans navigateur (position finale, temps, timestamps).
 
+## Capteur de distance
+
+Le capteur simulé imite le HC-SR04 du vrai robot (`Robot.distanceDevant()`, `src/web/simulator/entities.ts`) :
+
+- **position** : au milieu de la face avant du robot (demandé par l'enseignant) ; la distance est comptée depuis l'avant,
+  pas depuis le centre ;
+- **cône de 15°** : 7 rayons en éventail ; il renvoie l'écho le plus proche. Le cône est étroit de près et s'élargit au loin ;
+- **portée de 4 m** : au-delà, ou sans obstacle, il renvoie 4000 mm (le code Arduino généré fait de même).
+
+Il est distinct de la **physique** (collisions), qui lance 11 rayons parallèles sur toute la largeur du robot, dans le sens
+du déplacement : un bloc qui touche le robot n'importe où l'arrête.
+
+**Problème vu pendant le développement : un capteur étroit peut faire bloquer le robot.** La première version du capteur
+n'avait qu'**un seul rayon**, au centre. Sur la scène à obstacles, un bloc qui ne touchait qu'un coin du robot l'arrêtait
+(la physique le voyait) sans que le capteur le détecte : `capteurs.SixSeven` continuait donc d'ordonner `Forward`, le robot
+restait **bloqué contre le bloc**. Comme un déplacement bloqué ne prenait alors aucun temps, `getTimestamp()` n'avançait
+plus et le programme **bouclait à l'infini**.
+
+- Correction 1 : un déplacement bloqué dure le temps demandé (distance / vitesse), comme sur le vrai robot dont les moteurs
+  tournent quand même. La boucle se termine toujours.
+- Correction 2 (temporaire) : capteur élargi à toute la largeur du robot, pour qu'il voie tout ce qui le bloque.
+- Version finale : retour à un capteur **étroit** (cône de 15° à l'avant), plus fidèle au vrai robot. Le robot peut de
+  nouveau rester coincé contre un bloc qu'il ne voit pas, **comme le vrai robot**, mais grâce à la correction 1 le
+  programme se termine. Un test le vérifie (`interpreter.test.ts`, « capteur étroit »). Les programmes doivent en tenir
+  compte, par exemple en tournant avant d'être trop près.
+
 ## Problèmes rencontrés
 
 | Problème | Cause | Correction |
 |---|---|---|
 | Le capteur ne voyait que les obstacles **derrière** le robot | signe de `u` inversé dans `Ray.getPoiFinder`, compensé par un `.scale(-1)` dans `getRay()` | les deux corrigés à la source, testés |
 | Un bloc étroit traversé par le robot | collision testée avec un seul rayon central | rayons parallèles tous les 25 mm sur la largeur du robot |
-| `capteurs` en boucle infinie sur la scène à obstacles | un bloc touchant un coin du robot l'arrête sans être vu par le capteur central ; le déplacement bloqué durait 0 ms, donc `getTimestamp()` n'avançait plus | capteur sur toute la largeur + durée = distance demandée / vitesse |
+| Robot **bloqué** contre un bloc et `capteurs` en **boucle infinie** | capteur à **un seul rayon** : un bloc touchant un coin du robot l'arrête sans être vu ; le déplacement bloqué durait 0 ms, donc `getTimestamp()` n'avançait plus | durée = distance demandée / vitesse ; capteur en cône à l'avant (voir « Capteur de distance ») |
 | Robot déplacé sans timestamp | vitesse ≤ 0 vérifiée après le déplacement | vérifiée avant |
 | Angle qui « fait le tour » dans l'animation | `rad` ramené dans [0, 2π[ : de 350° à 10° l'interpolation tourne de 340° à l'envers | `rad` jamais normalisé |
 | `false` lu comme `undefined` | Langium ne stocke pas un booléen faux | `valeur ?? false` |
@@ -78,15 +104,18 @@ Voir [PART_3_COMPILATEUR.md](PART_3_COMPILATEUR.md) : traduction, capteur à ult
 
 ## Tests
 
-- `test/simulator/robot.test.ts` : déplacements, rotations, capteur, collisions.
+- `test/simulator/robot.test.ts` : déplacements, rotations, collisions ; capteur : mesure depuis l'avant, portée,
+  cône étroit (ne voit pas un bloc sur le coin) qui s'élargit avec la distance.
 - `test/semantics/compiler.test.ts` : le code généré compile (g++), et suit la sémantique commune.
 - `test/semantics/interpreter.test.ts` : exemples du sujet (`square` revient au départ, `example` s'arrête à 60 s),
   unités, sens de rotation, division entière, court-circuit, portée des variables, récursion, erreurs d'exécution,
-  `capteurs` sur la scène à obstacles sans jamais traverser un bloc.
+  `capteurs` sur la scène à obstacles sans jamais traverser un bloc, robot coincé par un bloc invisible au capteur
+  mais programme qui se termine.
 - Testé à la main dans Chrome : validation, erreurs affichées, simulation sur les deux scènes.
 
 ## Limites connues
 
+- Capteur étroit : le robot peut rester coincé contre un bloc qui ne touche qu'un de ses coins (comme le vrai robot).
 - La rotation sur place ne teste pas les collisions (un robot collé à un mur peut tourner « dedans »).
 - Le canvas fait 1000 × 1000 px : il dépasse l'écran d'un portable.
 - L'animation est en temps réel (`square` dure 60 s).

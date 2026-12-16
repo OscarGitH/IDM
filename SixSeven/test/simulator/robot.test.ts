@@ -75,38 +75,54 @@ describe("Robot : move / side / turn", () => {
 });
 
 describe("Robot : capteur de distance (distanceDevant)", () => {
+    // Capteur au milieu de la face avant (x + 125 mm), cône de 15°, portée 4 m.
+    // Robot en (5000, 5000) tourné vers +x : le mur de droite est à x = 10000.
 
-    test("mesure depuis le centre jusqu'au mur devant le robot", () => {
-        expect(robot.distanceDevant()).toBeCloseTo(5000);
+    test("mesure depuis la face avant du robot, pas depuis son centre", () => {
+        robot.move(2000);                                    // centre en x = 7000, face avant en x = 7125
+        expect(robot.distanceDevant()).toBeCloseTo(2875);
     });
 
-    test("le rayon part vers l'avant : la distance diminue quand on avance", () => {
-        robot.move(1000);
-        expect(robot.distanceDevant()).toBeCloseTo(4000);   // 6000 si le rayon visait l'arrière
-        robot.turn(Math.PI);
-        expect(robot.distanceDevant()).toBeCloseTo(6000);   // demi-tour : le mur de gauche est à 6000
+    test("au-delà de la portée (4 m), renvoie la portée", () => {
+        expect(robot.distanceDevant()).toBe(Robot.PORTEE_CAPTEUR);   // mur à 4875 mm de la face avant
     });
 
-    test("suit l'orientation du robot", () => {
+    test("la distance diminue quand on avance, et suit l'orientation", () => {
+        robot.move(2000);
+        expect(robot.distanceDevant()).toBeCloseTo(2875);
         robot.move(1000);
-        robot.turn(Math.PI / 2);                             // tourné vers le bas
-        expect(robot.distanceDevant()).toBeCloseTo(5000);
+        expect(robot.distanceDevant()).toBeCloseTo(1875);
+        robot.turn(Math.PI / 2);                             // tourné vers le bas (+y)
+        robot.move(2000);                                    // centre en y = 7000
+        expect(robot.distanceDevant()).toBeCloseTo(2875);
     });
 
     test("détecte un bloc avant le mur", () => {
         scene.entities.push(new Block(new Vector(6000, 4900), new Vector(200, 200)));
-        expect(robot.distanceDevant()).toBeCloseTo(1000);
+        expect(robot.distanceDevant()).toBeCloseTo(875);
     });
 
-    test("voit un bloc qui ne touche qu'un coin du robot (capteur sur toute la largeur)", () => {
-        // 30 mm de large, entre le centre (y = 5000) et le bord droit (y = 5125) : le rayon central le manque
-        scene.entities.push(new Block(new Vector(6000, 5080), new Vector(100, 30)));
-        expect(robot.distanceDevant()).toBeCloseTo(1000);
+    test("cône étroit : ne voit pas un bloc proche qui ne touche qu'un coin du robot (comme le vrai capteur)", () => {
+        // entre y = 5090 et 5115 (près du bord droit du robot, en y = 5125), 175 mm devant la face avant :
+        // hors du cône de 15° (qui ne s'écarte que de ±23 mm à cette distance)
+        scene.entities.push(new Block(new Vector(5300, 5090), new Vector(100, 25)));
+        expect(robot.distanceDevant()).toBe(Robot.PORTEE_CAPTEUR);
+        robot.move(1000);                                    // la physique, elle, l'arrête
+        expect(robot.pos.x).toBeCloseTo(5175);
+    });
+
+    test("le cône s'élargit avec la distance : un bloc décalé est vu de loin", () => {
+        // décalé de 200 à 300 mm sur le côté, 2875 mm devant : dans le cône (±378 mm à cette distance)
+        scene.entities.push(new Block(new Vector(8000, 5200), new Vector(100, 100)));
+        const d = robot.distanceDevant();
+        expect(d).toBeGreaterThan(2875);                     // rayon oblique : un peu plus long que 2875
+        expect(d).toBeLessThan(2920);
     });
 
     test("ignore un bloc qui n'est pas devant", () => {
-        scene.entities.push(new Block(new Vector(6000, 7000), new Vector(200, 200)));
-        expect(robot.distanceDevant()).toBeCloseTo(5000);
+        robot.move(2000);
+        scene.entities.push(new Block(new Vector(8000, 7000), new Vector(200, 200)));
+        expect(robot.distanceDevant()).toBeCloseTo(2875);    // il voit le mur, pas le bloc
     });
 });
 

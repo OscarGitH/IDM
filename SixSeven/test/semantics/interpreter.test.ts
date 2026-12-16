@@ -6,8 +6,9 @@ import { parseHelper } from "langium/test";
 import { createSixSevenServices } from "../../src/language/six-seven-module.js";
 import type { Program } from "../../src/language/generated/ast.js";
 import { ErreurExecution, interpreter } from "../../src/semantics/interpreter.js";
-import { SceneObstacles, type BaseScene } from "../../src/web/simulator/scene.js";
+import { BaseScene, SceneObstacles } from "../../src/web/simulator/scene.js";
 import { Block } from "../../src/web/simulator/entities.js";
+import { Vector } from "../../src/web/simulator/utils.js";
 
 // Scène par défaut : robot au centre (5000, 5000), tourné vers +x (rad = 0), vitesse 30 mm/s.
 // Les valeurs calculées par le programme sont vérifiées à travers les déplacements du robot.
@@ -35,6 +36,22 @@ const entry = (corps: string, fonctions = "") => `let void entry() { ${corps} } 
 
 describe("exemples du sujet", () => {
 
+    test("capteur étroit : un bloc sur le coin bloque le robot sans être vu, mais le programme se termine", async () => {
+        // Le capteur (cône de 15° à l'avant) ne voit pas ce bloc, que la physique (toute la largeur) heurte :
+        // le robot reste coincé, comme le vrai robot. Le temps avance quand même (déplacement bloqué = durée
+        // demandée), donc la boucle sur getTimestamp() se termine.
+        const scene = new BaseScene();
+        scene.entities.push(new Block(new Vector(5300, 5090), new Vector(100, 25)));
+        const fin = await executer(entry(`setSpeed(100 mm)
+            var long debut = getTimestamp()
+            loop getTimestamp() - debut < 5000L {
+                if getDistance() < 20 { Clock 90 } else { Forward 10 in cm }
+            }`), scene);
+        expect(fin.robot.pos.x).toBeCloseTo(5175);            // arrêté contre le bloc
+        expect(fin.robot.rad).toBe(0);                         // n'a jamais tourné : le capteur ne l'a pas vu
+        expect(fin.time).toBeGreaterThanOrEqual(5000);
+    });
+
     test("capteurs.SixSeven sur la scène à obstacles : 30 s sans jamais traverser un bloc", async () => {
         const scene = await executer(readFileSync(join(EXEMPLES, "capteurs.SixSeven"), "utf-8"), new SceneObstacles());
         expect(scene.time).toBeCloseTo(30000, -2);
@@ -61,9 +78,10 @@ describe("exemples du sujet", () => {
     test("example.SixSeven : s'arrête après 60 s simulées, sans toucher les murs", async () => {
         const scene = await executer(readFileSync(join(EXEMPLES, "example.SixSeven"), "utf-8"));
         expect(scene.time).toBeGreaterThanOrEqual(60000);
-        // 1er tour : 500 cm devant, avance de 475 cm ; 2e tour, tourné vers le bas : idem
-        expect(scene.timestamps[1].pos.x).toBeCloseTo(9750);
-        expect(scene.timestamps[3].pos.y).toBeCloseTo(9750);
+        // 1er tour : mur à 487,5 cm de la face avant, hors de portée (4 m) → 400 cm, avance de 375 cm ;
+        // 2e tour, tourné vers le bas : idem
+        expect(scene.timestamps[1].pos.x).toBeCloseTo(8750);
+        expect(scene.timestamps[3].pos.y).toBeCloseTo(8750);
     });
 
     test.each(readdirSync(EXEMPLES).filter(f => f.endsWith(".SixSeven") && f !== "erreurs.SixSeven"))
@@ -114,7 +132,7 @@ describe("actions du robot", () => {
 
     test("getDistance mesure devant le robot, en cm par défaut", async () => {
         const scene = await executer(entry("Forward 100 in cm  var int d = getDistance()  Backward d in mm"));
-        expect(scene.robot.pos.x).toBeCloseTo(5600);          // mur à 400 cm → recule de 400 mm
+        expect(scene.robot.pos.x).toBeCloseTo(5612);          // mur à 387,5 cm de la face avant → 388 → recule de 388 mm
     });
 
     test("getTimestamp donne le temps simulé en ms", async () => {

@@ -47,7 +47,7 @@ const int ULTRASON_ECHO = 13;
 const unsigned long ULTRASON_TIMEOUT_US = 30000UL; // ~5 m aller-retour
 
 // Distance en mm jusqu'au premier obstacle devant le robot
-// (10000 mm s'il n'y a pas d'écho, comme un simulateur qui ne voit rien).
+// (4000 mm, la portée, s'il n'y a pas d'écho ou plus loin : comme le simulateur).
 double lireDistanceMM() {
     digitalWrite(ULTRASON_TRIG, LOW);
     delayMicroseconds(2);
@@ -55,8 +55,9 @@ double lireDistanceMM() {
     delayMicroseconds(10);
     digitalWrite(ULTRASON_TRIG, LOW);
     unsigned long duree = pulseIn(ULTRASON_ECHO, HIGH, ULTRASON_TIMEOUT_US);
-    if (duree == 0) return 10000.0;
-    return duree * 0.343 / 2.0; // son : 0,343 mm/µs, aller-retour
+    double distance = duree * 0.343 / 2.0; // son : 0,343 mm/µs, aller-retour
+    if (duree == 0 || distance > 4000.0) return 4000.0;
+    return distance;
 }
 
 bool ss_obstacleProche(long ss_seuil);

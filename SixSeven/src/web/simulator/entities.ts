@@ -23,6 +23,14 @@ export class Robot implements Entities{
     /** Écart maximal, en mm, entre deux rayons de détection de collision (voir distanceObstacle). */
     static readonly ESPACEMENT_RAYONS = 25;
 
+    // Capteur à ultrasons (HC-SR04 sur le vrai robot), fixé au milieu de la face avant.
+    /** Ouverture totale du cône du capteur, en radians (15°). */
+    static readonly ANGLE_CAPTEUR = 15 * Math.PI / 180;
+    /** Nombre de rayons lancés en éventail dans le cône. */
+    static readonly RAYONS_CAPTEUR = 7;
+    /** Portée du capteur, en mm : au-delà, il ne voit rien et renvoie cette valeur (comme le code Arduino). */
+    static readonly PORTEE_CAPTEUR = 4000;
+
     constructor(pos:Vector, size:Vector, angle:number, speed:number, scene:Scene) {
         this.pos = pos;
         this.size = size;
@@ -63,17 +71,25 @@ export class Robot implements Entities{
     }
 
     /**
-     * Distance, en mm, entre le centre du robot et le premier obstacle devant lui (capteur à ultrasons),
-     * ou `Infinity` s'il n'y a rien.
-     * Le capteur couvre toute la largeur du robot (mêmes rayons que les collisions, voir distanceObstacle) :
-     * avec un seul rayon central, un bloc qui ne touche qu'un coin du robot l'arrête sans être détecté,
-     * et un programme comme examples/capteurs.SixSeven avance alors indéfiniment contre lui.
+     * Capteur à ultrasons : distance, en mm, entre la FACE AVANT du robot (où est fixé le capteur) et le premier
+     * obstacle dans son cône de 15°, ou PORTEE_CAPTEUR s'il n'y a rien à portée.
+     * Comme le vrai HC-SR04, il ne voit qu'un cône étroit : un bloc qui ne touche qu'un coin du robot peut l'arrêter
+     * sans être vu (la physique, elle, teste toute la largeur : voir distanceObstacle).
      */
     distanceDevant() : number {
-        return this.distanceObstacle(this.rad, true);
+        const origine = this.pos.plus(Vector.fromAngle(this.rad, this.size.x / 2));   // milieu de la face avant
+        let distance = Infinity;
+        for (let i = 0; i < Robot.RAYONS_CAPTEUR; i++) {
+            const angle = this.rad - Robot.ANGLE_CAPTEUR / 2 + i * Robot.ANGLE_CAPTEUR / (Robot.RAYONS_CAPTEUR - 1);
+            const poi = new Ray(origine, Vector.fromAngle(angle, 10000)).intersect(this.scene.entities);
+            if (poi) {
+                distance = Math.min(distance, origine.minus(poi).norm());   // l'écho le plus proche
+            }
+        }
+        return Math.min(distance, Robot.PORTEE_CAPTEUR);
     }
 
-    /** Rayon partant du centre du robot, vers l'avant. */
+    /** Rayon partant du centre du robot, vers l'avant (code fourni ; le capteur utilise distanceDevant). */
     getRay(){
         // Le code fourni faisait `.scale(-1)` pour compenser un signe inversé dans Ray.getPoiFinder (corrigé).
         return new Ray(this.pos, Vector.fromAngle(this.rad, 10000));

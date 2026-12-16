@@ -72,7 +72,9 @@ vitesse, la régulation PID (montée en vitesse) peut les faire varier.
 
 Le sujet ne donne ni le modèle du capteur ni ses broches. `lireDistanceMM()` est écrite pour un capteur à deux broches
 (trigger / echo, type HC-SR04) : impulsion de 10 µs sur trigger, durée de l'écho avec `pulseIn`, distance = durée × 0,343 / 2 mm.
-Sans écho (rien devant, timeout de 30 ms), elle renvoie 10 m.
+Sans écho (rien devant, timeout de 30 ms) ou au-delà de 4 m, elle renvoie **4 m**, la portée : c'est le même
+comportement que le capteur du simulateur (cône de 15° fixé à l'avant du robot, voir PART_3_INTERPRETEUR.md).
+Le vrai capteur, fixé à l'avant, mesure depuis la face avant du robot, comme le simulateur.
 
 **Note** : les broches `ULTRASON_TRIG = 6` et `ULTRASON_ECHO = 13` sont provisoires.
 Pour un autre type de capteur, seul le corps de `lireDistanceMM()` (dans `compileRuntime()`) est à réécrire.

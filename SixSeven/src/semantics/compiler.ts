@@ -63,8 +63,8 @@ const CALIBRATION_ROTATION = 0.375;
 const CALIBRATION_DISTANCE = 2.0;
 const CALIBRATION_LATERAL = 2.0;
 
-/** Distance renvoyée par le capteur quand il ne voit rien (pas d'écho). */
-const DISTANCE_MAX_MM = 10000;
+/** Portée du capteur, en mm : sans écho, ou au-delà, il renvoie cette valeur (comme le simulateur, Robot.PORTEE_CAPTEUR). */
+const PORTEE_CAPTEUR_MM = 4000;
 
 export class ArduinoCompiler implements SixSevenVisitor {
     private temporaryIndex = 0;
@@ -161,7 +161,7 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 'const unsigned long ULTRASON_TIMEOUT_US = 30000UL; // ~5 m aller-retour',
                 '',
                 '// Distance en mm jusqu\'au premier obstacle devant le robot',
-                `// (${DISTANCE_MAX_MM} mm s'il n'y a pas d'écho, comme un simulateur qui ne voit rien).`,
+                `// (${PORTEE_CAPTEUR_MM} mm, la portée, s'il n'y a pas d'écho ou plus loin : comme le simulateur).`,
                 'double lireDistanceMM() {',
                 '    digitalWrite(ULTRASON_TRIG, LOW);',
                 '    delayMicroseconds(2);',
@@ -169,8 +169,9 @@ export class ArduinoCompiler implements SixSevenVisitor {
                 '    delayMicroseconds(10);',
                 '    digitalWrite(ULTRASON_TRIG, LOW);',
                 '    unsigned long duree = pulseIn(ULTRASON_ECHO, HIGH, ULTRASON_TIMEOUT_US);',
-                `    if (duree == 0) return ${DISTANCE_MAX_MM}.0;`,
-                '    return duree * 0.343 / 2.0; // son : 0,343 mm/µs, aller-retour',
+                '    double distance = duree * 0.343 / 2.0; // son : 0,343 mm/µs, aller-retour',
+                `    if (duree == 0 || distance > ${PORTEE_CAPTEUR_MM}.0) return ${PORTEE_CAPTEUR_MM}.0;`,
+                '    return distance;',
                 '}',
             ].join('\n'),
         ];
